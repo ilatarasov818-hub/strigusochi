@@ -2,14 +2,13 @@ import { Icon } from '../../ui/Icon'
 import type { Business } from '../../lib/types'
 
 export function BusinessHeader({ business, compact }: { business: Business; compact: boolean }) {
-  const initials = business.master.split(',')[0].split(/\s+/).map((w) => w.slice(0, 1)).join('').slice(0, 2)
   if (compact) {
     return <p className="truncate text-body font-semibold">{business.name}</p>
   }
   return (
     <header className="flex flex-col items-center gap-3 pt-4 pb-2 text-center">
-      <span className="flex size-18 items-center justify-center rounded-full bg-accent text-display font-semibold text-on-accent">
-        {initials}
+      <span className="flex size-14 items-center justify-center rounded-card bg-deep text-accent-soft ring-1 ring-deep-2">
+        <Icon name="scissors" size={28} />
       </span>
       <div>
         <h1 className="font-display text-title font-bold tracking-tight">{business.name}</h1>

@@ -1,13 +1,13 @@
 import { Icon } from './Icon'
 
 const FALLBACKS = [
-  'bg-radial-[at_30%_20%] from-accent/50 via-surface to-bg',
-  'bg-linear-160 from-surface-2 via-bg to-accent/35',
-  'bg-radial-[at_70%_85%] from-accent-soft/35 via-surface to-bg',
-  'bg-linear-20 from-bg via-surface-2 to-accent/25',
+  'bg-radial-[at_30%_20%] from-deep-2 via-surface to-bg',
+  'bg-linear-160 from-surface-2 via-bg to-deep',
+  'bg-radial-[at_70%_85%] from-accent/40 via-surface to-bg',
+  'bg-linear-20 from-bg via-deep/60 to-deep-2',
 ]
 
-/** A photo, or a tasteful blue-black placeholder until a real one is added in the config. */
+/** A photo, or a tasteful green-black placeholder until a real one is added in the config. */
 export function Photo({
   src,
   alt,

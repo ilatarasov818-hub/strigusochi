@@ -9,7 +9,7 @@ export function Footer() {
         <div className="flex flex-col gap-2">
           <Wordmark size="lg" />
           <p className="text-caption text-fg-2">
-            {site.barber.name} · {site.barber.role} · {site.shop.address}
+            {site.barber.name} · {site.barber.role} · {site.shop.name} · {site.shop.address}
           </p>
         </div>
         <div className="flex flex-col gap-1 text-caption text-fg-3 md:items-end">
