@@ -1,4 +1,4 @@
-/** Site prefix on GitHub Pages ('/barber-demo'), '' in dev. App paths never include it. */
+/** Site prefix on GitHub Pages ('/strigusochi'), '' in dev. App paths never include it. */
 const PREFIX = import.meta.env.BASE_URL.replace(/\/+$/, '')
 
 const withPrefix = (path: string) => PREFIX + path
