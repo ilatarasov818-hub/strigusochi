@@ -9,10 +9,12 @@ export type Review = { name: string; text: string; date: string; rating: number 
 export type Work = { title: string; photo?: string }
 
 export type SiteConfig = {
-  barber: { name: string; role: string; years: number; clients: string; photo?: string }
+  /** Личный бренд (как ник в TikTok): логотип в шапке, подвале и в записи. */
+  brand: string
+  barber: { name: string; role: string; rating: string; reviewsCount: number }
   shop: { name: string; city: string; address: string; mapLink: string; mapEmbed: string; hoursText: string[] }
   contacts: { phone: string; telegram: string; whatsapp: string; instagram: string }
-  hero: { eyebrow: string; title: string; subtitle: string; photo?: string }
+  hero: { eyebrow: string; title: string; titleAccent: string; subtitle: string; photo?: string }
   about: { title: string; paragraphs: string[]; points: string[] }
   works: Work[]
   reviews: Review[]
@@ -22,22 +24,25 @@ export type SiteConfig = {
   adminPassword: string
 }
 
-const address = 'Сочи, ул. Навагинская, 9'
+/** Бренд — одно поле. Вариант на выбор клиента: 'барберлёва'. */
+const brand = 'стригувсочи'
+const address = 'Сочи, ул. Гагарина, 49'
 
 export const site: SiteConfig = {
+  brand,
   barber: {
-    name: 'Артём Волков',
+    name: 'Алексей',
     role: 'Барбер',
-    years: 8,
-    clients: '3 000+',
+    rating: '5.0',
+    reviewsCount: 12,
   },
   shop: {
-    name: 'Чёрная бритва',
+    name: 'Барбершоп «Куба»',
     city: 'Сочи',
     address,
     mapLink: 'https://yandex.ru/maps/?text=' + encodeURIComponent(address),
-    mapEmbed: 'https://yandex.ru/map-widget/v1/?ll=39.7218%2C43.5856&z=16&pt=39.7218%2C43.5856%2Cpm2blm',
-    hoursText: ['Пн–Сб: 10:00–21:00', 'Вс: 11:00–19:00'],
+    mapEmbed: 'https://yandex.ru/map-widget/v1/?ll=39.725714%2C43.606401&z=16&pt=39.725714%2C43.606401%2Cpm2gnm',
+    hoursText: ['Ежедневно: 10:00–21:00', 'Запись онлайн — круглосуточно'],
   },
   contacts: {
     phone: '+7 900 000-00-00',
@@ -46,41 +51,40 @@ export const site: SiteConfig = {
     instagram: 'https://instagram.com/username',
   },
   hero: {
-    eyebrow: 'Барбершоп «Чёрная бритва» · Сочи',
-    title: 'Артём Волков',
-    subtitle: 'Мужские стрижки и бороды, которые держат форму. Без спешки, с вниманием к деталям — запись онлайн за минуту.',
+    eyebrow: 'Барбершоп «Куба» · Гагарина, 49',
+    title: 'Алексей',
+    titleAccent: 'барбер в Сочи',
+    subtitle: 'Мужские стрижки и борода с вниманием к деталям. Работаю в барбершопе «Куба» — запись онлайн за минуту.',
   },
   about: {
     title: 'О мастере',
     paragraphs: [
-      'Стригу 8 лет: начинал в Краснодаре, последние пять лет работаю в Сочи. Учился у топовых барберов Москвы и регулярно прохожу курсы по новым техникам.',
-      'Перед стрижкой всегда спрашиваю, как вы укладываетесь и сколько времени готовы на это тратить. Подбираю форму под тип волос и черты лица — чтобы стрижка выглядела хорошо не только в день визита, но и через три недели.',
+      'Меня зовут Алексей, я барбер в Сочи. Принимаю в барбершопе «Куба» на улице Гагарина, 49.',
+      'Перед стрижкой спрашиваю, как вы укладываетесь и сколько времени готовы на это тратить. Подбираю форму под тип волос и черты лица — чтобы стрижка выглядела хорошо не только в день визита, но и через три недели.',
     ],
-    points: ['Фейды любой сложности', 'Классика и текстурные стрижки', 'Борода: форма, контур, уход', 'Опасная бритва и горячие полотенца'],
+    points: ['Фейды и текстурные стрижки', 'Классические мужские стрижки', 'Борода: форма, контур, уход', 'Стрижка машинкой и ножницами'],
   },
   works: [
-    { title: 'Скин-фейд с текстурой' },
-    { title: 'Классический кроп' },
-    { title: 'Борода: форма и контур' },
-    { title: 'Помпадур' },
-    { title: 'Тейпер + борода' },
-    { title: 'Королевское бритьё' },
-    { title: 'Детская стрижка' },
-    { title: 'Камуфляж седины' },
+    { title: 'Скин-фейд с текстурой', photo: 'photos/work-1.webp' },
+    { title: 'Классический кроп', photo: 'photos/work-2.webp' },
+    { title: 'Борода: форма и контур', photo: 'photos/work-3.webp' },
+    { title: 'Помпадур', photo: 'photos/work-4.webp' },
+    { title: 'Тейпер + борода', photo: 'photos/work-5.webp' },
+    { title: 'Барбершоп «Куба»', photo: 'photos/work-8.webp' },
   ],
   reviews: [
-    { name: 'Дмитрий', date: 'ноябрь 2026', rating: 5, text: 'Хожу к Артёму уже год. Ни разу не пришлось объяснять дважды — помнит, как я люблю. Фейд идеальный, держится недели три.' },
-    { name: 'Сергей К.', date: 'октябрь 2026', rating: 5, text: 'Первый раз сделал королевское бритьё — это отдельное удовольствие. Горячие полотенца, ни одного пореза. Теперь только сюда.' },
-    { name: 'Алексей', date: 'октябрь 2026', rating: 5, text: 'Привёл сына, 7 лет. Артём нашёл подход за пару минут, сын сидел спокойно и вышел довольный. Записались снова.' },
-    { name: 'Игорь', date: 'сентябрь 2026', rating: 5, text: 'Отрастил бороду, но не понимал, что с ней делать. Артём придумал форму под лицо и объяснил, как ухаживать дома. Жена в восторге.' },
+    { name: 'Дмитрий', date: 'ноябрь 2026', rating: 5, text: 'Хожу к Алексею уже полгода. Ни разу не пришлось объяснять дважды — помнит, как я люблю. Фейд аккуратный, держится недели три.' },
+    { name: 'Сергей К.', date: 'октябрь 2026', rating: 5, text: 'Пришёл с фото из интернета — Алексей честно сказал, что под мои волосы лучше чуть иначе, и оказался прав. Теперь только к нему.' },
+    { name: 'Максим', date: 'октябрь 2026', rating: 5, text: 'Отрастил бороду, но не понимал, что с ней делать. Алексей придумал форму под лицо и объяснил, как ухаживать дома.' },
+    { name: 'Игорь', date: 'сентябрь 2026', rating: 5, text: 'Удобно, что запись онлайн и без ожидания. Приятная атмосфера в «Кубе», Алексей работает спокойно и без спешки.' },
   ],
   business: {
-    name: 'Барбершоп «Чёрная бритва»',
-    master: 'Артём Волков, барбер',
-    tagline: 'Мужские стрижки и бороды в центре Сочи',
+    name: brand,
+    master: 'Алексей, барбер · Барбершоп «Куба»',
+    tagline: 'Мужские стрижки и борода в Сочи',
     address,
     phone: '+7 900 000-00-00',
-    accent: '#2f6bff',
+    accent: '#1a7f56',
     timezone: 'Europe/Moscow',
     currency: '₽',
     slotStep: 30,
@@ -93,16 +97,20 @@ export const site: SiteConfig = {
       thu: { start: '10:00', end: '21:00' },
       fri: { start: '10:00', end: '21:00' },
       sat: { start: '10:00', end: '21:00' },
-      sun: { start: '11:00', end: '19:00' },
+      sun: { start: '10:00', end: '21:00' },
     },
     breaks: [],
     services: [
-      { id: 'haircut', name: 'Мужская стрижка', description: 'Консультация, мытьё головы, стрижка и укладка', duration: 60, price: 2000 },
-      { id: 'combo', name: 'Стрижка + борода', description: 'Стрижка и оформление бороды за один визит', duration: 90, price: 3200 },
-      { id: 'beard', name: 'Оформление бороды', description: 'Форма, контур опасной бритвой, уход маслом', duration: 45, price: 1500 },
-      { id: 'kids', name: 'Детская стрижка', description: 'Для мальчиков до 12 лет', duration: 45, price: 1500 },
-      { id: 'shave', name: 'Королевское бритьё', description: 'Опасная бритва, горячие полотенца, уход после бритья', duration: 60, price: 2500 },
-      { id: 'grey', name: 'Камуфляж седины', description: 'Мягкое тонирование, выглядит естественно', duration: 30, price: 1500 },
+      { id: 'haircut', name: 'Мужская стрижка', description: 'Мытьё головы до и после, сушка феном, укладка стайлингом', duration: 60, price: 1500 },
+      { id: 'scissors', name: 'Мужская стрижка ножницами', description: 'Мытьё головы, стрижка ножницами, сушка феном, укладка', duration: 60, price: 2500 },
+      { id: 'combo', name: 'Стрижка + борода', description: 'Стрижка и моделирование бороды за один визит', duration: 90, price: 2500 },
+      { id: 'beard', name: 'Моделирование бороды', description: 'Мытьё, оформление бороды, уход за кожей после бритья, укладка', duration: 40, price: 1200 },
+      { id: 'shave', name: 'Королевское бритьё', description: 'Распаривание, бритьё безопасным лезвием, уход после бритья', duration: 40, price: 1500 },
+      { id: 'head-shave', name: 'Бритьё головы', description: 'Гладкое бритьё головы с уходом', duration: 45, price: 1500 },
+      { id: 'grey', name: 'Камуфляж седины', description: 'Окрашивание седины, сушка феном, укладка (1 зона)', duration: 30, price: 1500 },
+      { id: 'father-son', name: 'Стрижка отец и сын', description: 'Две стрижки за один визит', duration: 90, price: 2800 },
+      { id: 'face', name: 'Стрижка + уход для лица', description: 'Стрижка и уход: очищение, эксфолиация, распаривание (Nishman)', duration: 90, price: 2800 },
+      { id: 'wax', name: 'Горячий воск', description: 'Уши, нос, брови', duration: 15, price: 500 },
     ],
   },
   adminPassword: 'demo',

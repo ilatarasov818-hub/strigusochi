@@ -6,7 +6,7 @@ export const BIZ: Business = {
   tagline: '',
   address: 'Адрес',
   phone: '+7 900 000-00-00',
-  accent: '#0a84ff',
+  accent: '#1a7f56',
   timezone: 'Europe/Moscow',
   currency: '₽',
   slotStep: 30,

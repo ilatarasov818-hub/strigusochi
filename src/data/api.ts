@@ -22,7 +22,8 @@ export class ApiError extends Error {
   }
 }
 
-const KEYS = { bookings: 'demo:bookings', settings: 'demo:settings', seeded: 'demo:seeded' }
+// v2: rebrand — old visitors start fresh instead of keeping the previous shop's settings.
+const KEYS = { bookings: 'demo2:bookings', settings: 'demo2:settings', seeded: 'demo2:seeded' }
 
 function readJson<T>(key: string, fallback: T): T {
   try {

@@ -11,7 +11,7 @@ export function LoginForm({ onLogin, error, checking }: { onLogin: (p: string) =
   }
   return (
     <form onSubmit={submit} className="mx-auto flex w-full max-w-sm animate-rise flex-col gap-4 px-4 pt-[20vh]">
-      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-surface text-accent">
+      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-surface text-accent-soft">
         <Icon name="lock" size={26} />
       </span>
       <h1 className="text-center text-display font-bold tracking-tight">Кабинет мастера</h1>

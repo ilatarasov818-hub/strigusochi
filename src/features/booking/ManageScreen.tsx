@@ -16,7 +16,7 @@ import { useManage } from './useManage'
 
 function StatusNote({ state, booking, business }: { state: ClientState; booking: Booking; business: Business }) {
   const phone = (
-    <a href={`tel:${business.phone}`} className="inline-flex items-center gap-1 whitespace-nowrap text-accent">
+    <a href={`tel:${business.phone}`} className="inline-flex items-center gap-1 whitespace-nowrap text-accent-soft">
       <Icon name="phone" size={14} />
       {business.phone}
     </a>

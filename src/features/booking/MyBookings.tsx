@@ -35,7 +35,7 @@ export function MyBookings() {
           <li key={booking.id}>
             <CardButton onClick={() => navigate(myPath(booking.token!))}>
               <span className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-full bg-accent/10 text-accent">
+                <span className="flex size-10 items-center justify-center rounded-full bg-accent/10 text-accent-soft">
                   <Icon name="calendar" size={20} />
                 </span>
                 <span className="min-w-0 flex-1">
