@@ -2,7 +2,7 @@
 
 Демо-сайт мастера-барбера с онлайн-записью: главная страница (о мастере, услуги и цены, работы, отзывы, контакты) и запись в 3 шага (услуга → дата и время → имя и телефон), «Мои записи» с переносом и отменой, кабинет мастера `/admin` (пароль `demo`).
 
-Живая версия: https://ilatarasov818-hub.github.io/barber-demo/
+Живая версия: https://ilatarasov818-hub.github.io/strigusochi/
 
 > Это демо: записи хранятся в браузере посетителя (localStorage), сервера нет. Для настоящего сайта запись подключается к серверу из проекта booking-app.
 
@@ -11,8 +11,8 @@
 Нужен Node.js 22+ (https://nodejs.org). В PowerShell:
 
 ```powershell
-git clone https://github.com/ilatarasov818-hub/barber-demo.git
-cd barber-demo
+git clone https://github.com/ilatarasov818-hub/strigusochi.git
+cd strigusochi
 npm install
 npm run dev
 ```
