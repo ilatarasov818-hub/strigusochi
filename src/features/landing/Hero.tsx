@@ -8,7 +8,7 @@ export function Hero() {
   const stats = [
     { value: barber.rating, label: 'рейтинг' },
     { value: String(barber.reviewsCount), label: 'отзывов' },
-    { value: '24/7', label: 'онлайн-запись' },
+    { value: '24/7', label: 'запись' },
   ]
   return (
     <section id="top" className="relative isolate flex min-h-svh items-end overflow-hidden">
