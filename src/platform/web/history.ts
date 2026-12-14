@@ -39,6 +39,11 @@ export function replaceState(state: unknown) {
   window.history.replaceState(state, '')
 }
 
+/** Swap the current URL without a new history entry. */
+export function replacePath(path: string, state: unknown = null) {
+  window.history.replaceState(state, '', withPrefix(path))
+}
+
 export function goBack() {
   window.history.back()
 }

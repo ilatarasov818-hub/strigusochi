@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, errorText } from '../../data/api'
-import { onPop, pushState, replaceState } from '../../platform/web/history'
+import { onPop, pushState, replacePath, replaceState } from '../../platform/web/history'
 import type { Booking, Service } from '../../lib/types'
 import type { FieldErrors } from '../../lib/validate'
 import { saveToken } from './savedLinks'
@@ -68,7 +68,8 @@ export function useBooking(services: Service[], initialServiceId?: string) {
     try {
       const { booking } = await api.book({ serviceId: step.serviceId, date: step.date, start: step.start, ...contact })
       if (booking.token) saveToken(booking.token)
-      replaceState({ name: 'service' } satisfies Step)
+      // Reloading the confirmation should land on the overview with "Ваши записи", not a preselected service.
+      replacePath('/book', { name: 'service' } satisfies Step)
       setStep({ name: 'done', booking })
     } catch (err) {
       if (err instanceof ApiError && err.code === 'slot_taken') {

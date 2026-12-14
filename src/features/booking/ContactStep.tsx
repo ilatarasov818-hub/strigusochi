@@ -103,7 +103,7 @@ export function ContactStep({
         error={errors.phone}
         placeholder="+7 (900) 123-45-67"
       />
-      <TextField label="Комментарий (необязательно)" value={comment} onChange={setComment} error={errors.comment} multiline placeholder="Например, цель или пожелания" />
+      <TextField label="Комментарий (необязательно)" value={comment} onChange={setComment} error={errors.comment} multiline placeholder="Например, какую стрижку хотите" />
       <input
         tabIndex={-1}
         autoComplete="off"
