@@ -13,7 +13,7 @@ export function Hero() {
   return (
     <section id="top" className="relative isolate flex min-h-svh items-end overflow-hidden">
       <div className="absolute inset-0 -z-10">
-        <Photo src={hero.photo && assetUrl(hero.photo)} alt={`${barber.name} за работой`} eager />
+        <Photo src={hero.photo && assetUrl(hero.photo)} alt={`${barber.name} за работой`} eager mark={false} />
         <div className="absolute inset-0 bg-linear-to-t from-bg via-bg/70 to-bg/10" />
         <div className="absolute -top-32 -right-32 size-96 rounded-full bg-accent/30 blur-3xl" />
         <div className="absolute bottom-10 -left-40 size-80 rounded-full bg-accent/15 blur-3xl" />

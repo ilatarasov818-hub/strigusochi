@@ -3,9 +3,9 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, isPreview }) => ({
   // GitHub Pages serves the site under /barber-demo/; locally it is the root.
-  base: command === 'build' ? '/barber-demo/' : '/',
+  base: command === 'build' || isPreview ? '/barber-demo/' : '/',
   plugins: [
     react(),
     tailwindcss(),

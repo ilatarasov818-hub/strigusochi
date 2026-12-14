@@ -14,12 +14,15 @@ export function Photo({
   variant = 0,
   className = '',
   eager = false,
+  mark = true,
 }: {
   src?: string
   alt: string
   variant?: number
   className?: string
   eager?: boolean
+  /** Show the scissors mark on the placeholder. */
+  mark?: boolean
 }) {
   if (src) {
     return (
@@ -28,7 +31,7 @@ export function Photo({
   }
   return (
     <div role="img" aria-label={alt} className={`relative flex size-full items-center justify-center ${FALLBACKS[variant % FALLBACKS.length]} ${className}`}>
-      <Icon name="scissors" size={56} className="text-fg-1/10" />
+      {mark && <Icon name="scissors" size={56} className="text-fg-1/10" />}
     </div>
   )
 }
