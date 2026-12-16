@@ -1,0 +1,150 @@
+import type { Settings } from '../../src/lib/settings'
+import type { Booking } from '../../src/lib/types'
+
+/** The part of Cloudflare D1 the store uses (real D1 and the test stand-in both fit). */
+export type D1Stmt = {
+  bind(...values: unknown[]): D1Stmt
+  first<T = Record<string, unknown>>(): Promise<T | null>
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>
+  run(): Promise<{ meta: { changes: number } }>
+}
+export type D1Like = { prepare(sql: string): D1Stmt }
+
+type Row = {
+  id: string
+  token: string
+  service_id: string
+  service_name: string
+  price: number
+  date: string
+  start: number
+  duration: number
+  name: string
+  phone: string
+  comment: string
+  status: Booking['status']
+  cancelled_by: Booking['cancelledBy'] | null
+  created_at: string
+}
+
+function toBooking(r: Row): Booking {
+  const b: Booking = {
+    id: r.id,
+    token: r.token,
+    serviceId: r.service_id,
+    serviceName: r.service_name,
+    price: r.price,
+    date: r.date,
+    start: r.start,
+    duration: r.duration,
+    name: r.name,
+    phone: r.phone,
+    comment: r.comment,
+    status: r.status,
+    createdAt: r.created_at,
+  }
+  if (r.cancelled_by) b.cancelledBy = r.cancelled_by
+  return b
+}
+
+/** An active booking on `date` overlapping [start, end), other than `except`. Params: date, end, start, except. */
+const OVERLAP = `SELECT 1 FROM bookings WHERE status = 'active' AND date = ? AND start < ? AND start + duration > ? AND id <> ?`
+
+const isUnique = (err: unknown) => /UNIQUE/i.test(String(err))
+
+/** Bookings and settings in D1. Writes that take a slot are single statements, so two clients can't both win it. */
+export class Store {
+  constructor(private db: D1Like) {}
+
+  /** Bookings from `fromDate` on (all of them without it), in time order. */
+  async bookings(fromDate = ''): Promise<Booking[]> {
+    const { results } = await this.db
+      .prepare('SELECT * FROM bookings WHERE date >= ? ORDER BY date, start')
+      .bind(fromDate)
+      .all<Row>()
+    return results.map(toBooking)
+  }
+
+  async byToken(token: string): Promise<Booking | null> {
+    const r = await this.db.prepare('SELECT * FROM bookings WHERE token = ?').bind(token).first<Row>()
+    return r ? toBooking(r) : null
+  }
+
+  async byId(id: string): Promise<Booking | null> {
+    const r = await this.db.prepare('SELECT * FROM bookings WHERE id = ?').bind(id).first<Row>()
+    return r ? toBooking(r) : null
+  }
+
+  /** Saves the booking only if its time is still free. False = someone took it first. */
+  async addBooking(b: Booking): Promise<boolean> {
+    try {
+      const { meta } = await this.db
+        .prepare(
+          `INSERT INTO bookings (id, token, service_id, service_name, price, date, start, duration, name, phone, comment, status, created_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?
+           WHERE NOT EXISTS (${OVERLAP})`,
+        )
+        .bind(
+          b.id, b.token, b.serviceId, b.serviceName, b.price, b.date, b.start, b.duration, b.name, b.phone, b.comment,
+          b.createdAt, b.date, b.start + b.duration, b.start, b.id,
+        )
+        .run()
+      return meta.changes === 1
+    } catch (err) {
+      if (isUnique(err)) return false
+      throw err
+    }
+  }
+
+  /** Moves an active booking only if the new time is free. Null = taken (or no longer active). */
+  async moveBooking(b: Booking, date: string, start: number): Promise<Booking | null> {
+    try {
+      const { meta } = await this.db
+        .prepare(`UPDATE bookings SET date = ?, start = ? WHERE id = ? AND status = 'active' AND NOT EXISTS (${OVERLAP})`)
+        .bind(date, start, b.id, date, start + b.duration, start, b.id)
+        .run()
+      return meta.changes === 1 ? this.byId(b.id) : null
+    } catch (err) {
+      if (isUnique(err)) return null
+      throw err
+    }
+  }
+
+  async cancelBooking(id: string, by: 'client' | 'master'): Promise<Booking | null> {
+    await this.db
+      .prepare(`UPDATE bookings SET status = 'cancelled', cancelled_by = ? WHERE id = ? AND status = 'active'`)
+      .bind(by, id)
+      .run()
+    return this.byId(id)
+  }
+
+  private async get(key: string): Promise<string | null> {
+    const r = await this.db.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first<{ value: string }>()
+    return r?.value ?? null
+  }
+
+  private async set(key: string, value: string) {
+    await this.db
+      .prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+      .bind(key, value)
+      .run()
+  }
+
+  /** What the master changed in the cabinet; overrides the defaults. */
+  async settings(): Promise<Partial<Settings>> {
+    const raw = await this.get('business')
+    return raw ? (JSON.parse(raw) as Partial<Settings>) : {}
+  }
+
+  setSettings(settings: Settings) {
+    return this.set('business', JSON.stringify(settings))
+  }
+
+  notifyChatId() {
+    return this.get('notify_chat_id')
+  }
+
+  setNotifyChatId(chatId: string) {
+    return this.set('notify_chat_id', chatId)
+  }
+}

@@ -1,0 +1,259 @@
+import { Hono, type Context } from 'hono'
+import { cors } from 'hono/cors'
+import { formatDateLong, formatPrice, formatRange } from '../../src/lib/format'
+import { clientState } from '../../src/lib/manage'
+import { prettyPhone } from '../../src/lib/phone'
+import { parseSettings, pickSettings } from '../../src/lib/settings'
+import { availability, freeSlots } from '../../src/lib/slots'
+import { addDays, isDate, nowIn } from '../../src/lib/time'
+import type { Booking, Business } from '../../src/lib/types'
+import { parseBookingInput } from '../../src/lib/validate'
+import type { Notifier } from './notifier'
+import { Store, type D1Like } from './store'
+
+export type Deps = {
+  db: D1Like
+  business: Business
+  notifier: Notifier
+  /** Empty = the cabinet is closed (every admin call is 401). */
+  adminPassword: string
+  /** Chat for notifications set by the owner (TELEGRAM_CHAT_ID); otherwise the chat linked from the cabinet. */
+  fixedChatId?: string
+  /** Origins allowed to call the API from a browser. */
+  origins?: string[]
+  clock?: () => Date
+}
+
+export const SITE_ORIGINS = ['https://ilatarasov818-hub.github.io']
+const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!)
+}
+
+async function sameSecret(a: string, b: string): Promise<boolean> {
+  const hash = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))
+  const [x, y] = await Promise.all([hash(a), hash(b)])
+  let diff = 0
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i]
+  return diff === 0
+}
+
+function randomToken(bytes = 16): string {
+  const raw = crypto.getRandomValues(new Uint8Array(bytes))
+  return btoa(String.fromCharCode(...raw)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export function bookingMessage(title: string, b: Booking, currency: string, note?: string): string {
+  const lines = [
+    `<b>${title}</b>`,
+    `${escapeHtml(b.serviceName)} · ${formatPrice(b.price, currency)}`,
+    `${formatDateLong(b.date)}, ${formatRange(b.start, b.duration)}`,
+    `${escapeHtml(b.name)}, ${prettyPhone(b.phone)}`,
+  ]
+  if (b.comment) lines.push(`💬 ${escapeHtml(b.comment)}`)
+  if (note) lines.push(note)
+  return lines.join('\n')
+}
+
+/** Run after the response when the platform allows it (Workers), otherwise wait (tests). */
+async function later(c: Context, task: Promise<unknown>) {
+  let ctx: { waitUntil(p: Promise<unknown>): void } | undefined
+  try {
+    ctx = c.executionCtx
+  } catch {
+    ctx = undefined
+  }
+  if (ctx) ctx.waitUntil(task)
+  else await task
+}
+
+export function createApp({
+  db,
+  business: base,
+  notifier,
+  adminPassword,
+  fixedChatId,
+  origins = SITE_ORIGINS,
+  clock = () => new Date(),
+}: Deps) {
+  const store = new Store(db)
+  const app = new Hono()
+
+  app.use(
+    '/api/*',
+    cors({
+      origin: (origin) => (origins.includes(origin) || LOCAL.test(origin) ? origin : null),
+      allowMethods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+      allowHeaders: ['content-type', 'authorization'],
+      maxAge: 86400,
+    }),
+  )
+
+  // Defaults plus whatever the master changed in the cabinet.
+  const biz = async (): Promise<Business> => ({ ...base, ...(await store.settings()) })
+  const nowOf = (b: Business) => nowIn(b.timezone, clock())
+  const chatId = async () => fixedChatId || (await store.notifyChatId())
+
+  const notify = (c: Context, text: string) =>
+    later(
+      c,
+      chatId().then((id) => (id ? notifier.send(id, text) : false)),
+    )
+
+  app.get('/', (c) => c.text('Онлайн-запись: API работает.'))
+
+  app.get('/api/business', async (c) => {
+    const b = await biz()
+    return c.json({ business: b, today: nowOf(b).date })
+  })
+
+  app.get('/api/availability', async (c) => {
+    const b = await biz()
+    const svc = b.services.find((s) => s.id === (c.req.query('service') ?? ''))
+    if (!svc) return c.json({ error: 'unknown_service' }, 404)
+    const now = nowOf(b)
+    return c.json({ days: availability(b, svc.duration, await store.bookings(now.date), now) })
+  })
+
+  app.post('/api/bookings', async (c) => {
+    const body = await c.req.json().catch(() => null)
+    // Hidden field only bots fill in.
+    if (body?.website) return c.json({ error: 'bad_request' }, 400)
+    const parsed = parseBookingInput(body)
+    if (!parsed.ok) return c.json({ error: parsed.message, fields: parsed.errors }, 400)
+    const { input } = parsed
+    const b = await biz()
+    const svc = b.services.find((s) => s.id === input.serviceId)
+    if (!svc) return c.json({ error: 'unknown_service' }, 404)
+    const now = nowOf(b)
+    if (!freeSlots(b, input.date, svc.duration, await store.bookings(now.date), now).includes(input.start)) {
+      return c.json({ error: 'slot_taken' }, 409)
+    }
+    const booking: Booking = {
+      id: crypto.randomUUID(),
+      serviceId: svc.id,
+      serviceName: svc.name,
+      price: svc.price,
+      date: input.date,
+      start: input.start,
+      duration: svc.duration,
+      name: input.name,
+      phone: input.phone,
+      comment: input.comment,
+      status: 'active',
+      createdAt: clock().toISOString(),
+      token: randomToken(),
+    }
+    // The check above is for a friendly answer; this insert is what really guards the slot.
+    if (!(await store.addBooking(booking))) return c.json({ error: 'slot_taken' }, 409)
+    await notify(c, bookingMessage('🆕 Новая запись', booking, b.currency))
+    return c.json({ booking }, 201)
+  })
+
+  // The client's own link: the token is the only credential, so it is long and random.
+  const mine = (token: string) => (token.length >= 16 ? store.byToken(token) : Promise.resolve(null))
+
+  app.get('/api/my/:token', async (c) => {
+    const bk = await mine(c.req.param('token'))
+    if (!bk) return c.json({ error: 'not_found' }, 404)
+    const b = await biz()
+    return c.json({ booking: bk, state: clientState(bk, b, nowOf(b)) })
+  })
+
+  app.get('/api/my/:token/availability', async (c) => {
+    const bk = await mine(c.req.param('token'))
+    if (!bk) return c.json({ error: 'not_found' }, 404)
+    const b = await biz()
+    const now = nowOf(b)
+    const others = (await store.bookings(now.date)).filter((o) => o.id !== bk.id)
+    return c.json({ days: availability(b, bk.duration, others, now) })
+  })
+
+  app.post('/api/my/:token/cancel', async (c) => {
+    const bk = await mine(c.req.param('token'))
+    if (!bk) return c.json({ error: 'not_found' }, 404)
+    const b = await biz()
+    if (clientState(bk, b, nowOf(b)) !== 'active') return c.json({ error: 'too_late' }, 409)
+    const booking = (await store.cancelBooking(bk.id, 'client'))!
+    await notify(c, bookingMessage('❌ Клиент отменил запись', booking, b.currency))
+    return c.json({ booking, state: clientState(booking, b, nowOf(b)) })
+  })
+
+  app.post('/api/my/:token/reschedule', async (c) => {
+    const bk = await mine(c.req.param('token'))
+    if (!bk) return c.json({ error: 'not_found' }, 404)
+    const b = await biz()
+    const now = nowOf(b)
+    if (clientState(bk, b, now) !== 'active') return c.json({ error: 'too_late' }, 409)
+    const body = await c.req.json().catch(() => null)
+    const date = typeof body?.date === 'string' ? body.date : ''
+    const start = body?.start
+    if (!isDate(date) || !Number.isInteger(start)) return c.json({ error: 'bad_slot' }, 400)
+    const others = (await store.bookings(now.date)).filter((o) => o.id !== bk.id)
+    if (!freeSlots(b, date, bk.duration, others, now).includes(start)) return c.json({ error: 'slot_taken' }, 409)
+    const booking = await store.moveBooking(bk, date, start)
+    if (!booking) return c.json({ error: 'slot_taken' }, 409)
+    const was = `Было: ${formatDateLong(bk.date)}, ${formatRange(bk.start, bk.duration)}`
+    await notify(c, bookingMessage('🔁 Клиент перенёс запись', booking, b.currency, was))
+    return c.json({ booking, state: clientState(booking, b, now) })
+  })
+
+  const admin = new Hono()
+  admin.use(async (c, next) => {
+    const token = c.req.header('authorization')?.replace(/^Bearer /, '') ?? ''
+    if (!adminPassword || !(await sameSecret(token, adminPassword))) return c.json({ error: 'unauthorized' }, 401)
+    await next()
+  })
+
+  admin.get('/bookings', async (c) => {
+    const b = await biz()
+    const now = nowOf(b)
+    // The last three months are enough for the cabinet's "past" tab.
+    return c.json({ bookings: await store.bookings(addDays(now.date, -90)), now })
+  })
+
+  admin.post('/bookings/:id/cancel', async (c) => {
+    const found = await store.byId(c.req.param('id'))
+    if (!found) return c.json({ error: 'not_found' }, 404)
+    const booking = (await store.cancelBooking(found.id, 'master'))!
+    if (found.status === 'active') await notify(c, bookingMessage('❌ Запись отменена', booking, (await biz()).currency))
+    return c.json({ booking })
+  })
+
+  admin.get('/notify', async (c) =>
+    c.json({ configured: notifier.configured, linked: Boolean(await chatId()), fixed: Boolean(fixedChatId) }),
+  )
+
+  admin.post('/notify/link', async (c) => {
+    if (!notifier.configured) return c.json({ error: 'no_token' }, 400)
+    const id = await notifier.latestChat()
+    if (!id) return c.json({ error: 'no_messages' }, 400)
+    await store.setNotifyChatId(id)
+    await notifier.send(id, '✅ Готово! Сюда будут приходить новые записи и отмены.')
+    return c.json({ linked: true })
+  })
+
+  admin.post('/notify/test', async (c) => {
+    const id = await chatId()
+    const ok = id ? await notifier.send(id, '🔔 Проверка: уведомления работают.') : false
+    return c.json({ ok })
+  })
+
+  admin.get('/settings', async (c) => c.json({ settings: pickSettings(await biz()) }))
+
+  admin.put('/settings', async (c) => {
+    const parsed = parseSettings(await c.req.json().catch(() => null), () => randomToken(6))
+    if (!parsed.ok) return c.json({ error: 'bad_settings', fields: parsed.errors }, 400)
+    await store.setSettings(parsed.settings)
+    return c.json({ settings: parsed.settings })
+  })
+
+  app.route('/api/admin', admin)
+  app.notFound((c) => c.json({ error: 'not_found' }, 404))
+  app.onError((err, c) => {
+    console.error(err)
+    return c.json({ error: 'server_error' }, 500)
+  })
+  return app
+}

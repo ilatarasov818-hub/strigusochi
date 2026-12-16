@@ -23,6 +23,9 @@
   --color-spruce-2: #285c43;
   --color-spruce-deep: #16362a;
   --color-cognac: #a5612e;
+  /* Booking states on ink: danger/ink 6.6, success/ink 9.4. */
+  --color-danger: #e8806f;
+  --color-success: #8fc79a;
 
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.15rem;
@@ -46,6 +49,12 @@
 
   --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
   --font-serif: 'Cormorant Garamond', 'Times New Roman', Georgia, serif;
+
+  --animate-rise: rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
 
   /* Film grain, used as a background layer via bg-(image:--grain). */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.9 0 0 0 0 0.75 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");

@@ -2,30 +2,42 @@
   "name": "strigusochi",
   "version": "1.0.0",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:web": "vite",
+    "dev:api": "wrangler d1 migrations apply DB --local -c worker/wrangler.toml && wrangler dev -c worker/wrangler.toml --port 8787 --var ADMIN_PASSWORD:demo",
     "build": "tsc -p . && vite build",
+    "build:api": "tsc -p worker && wrangler deploy -c worker/wrangler.toml --dry-run --outdir .wrangler/dry-run",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint src",
-    "check": "npm run lint && npm test && npm run build"
+    "lint": "oxlint src worker",
+    "check": "npm run lint && npm test && npm run build && npm run build:api"
   },
   "license": "ISC",
   "dependencies": {
+    "hono": "4.13.27",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.16.1",
     "@vitejs/plugin-react": "^6.1.2",
+    "concurrently": "^10.1.0",
     "oxlint": "^1.89.0",
+    "sql.js": "^1.17.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
-    "vitest": "^4.0.0"
+    "vitest": "^4.0.0",
+    "wrangler": "^4.174.0"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  }
 }

@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy (site + booking API)
 
 on:
   push:
@@ -11,11 +11,95 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      cloudflare: ${{ steps.cf.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - id: cf
+        name: Is the Cloudflare token set?
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          echo "enabled=$HAS_TOKEN" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN is not set: the booking API is not deployed, the site shows the 'booking coming soon' message. See README, section 'Запуск онлайн-записи'."
+          fi
+
+  # Booking API: Cloudflare Worker + D1. Skipped until the repo has the CLOUDFLARE_API_TOKEN secret.
+  api:
+    needs: check
+    if: needs.check.outputs.cloudflare == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DB_NAME: strigusochi-booking
+      CONFIG: worker/wrangler.toml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Find or create the D1 database
+        run: |
+          find_id() { npx wrangler d1 list --json | jq -r --arg n "$DB_NAME" '.[] | select(.name == $n) | .uuid' | head -1; }
+          ID=$(find_id)
+          if [ -z "$ID" ]; then
+            npx wrangler d1 create "$DB_NAME"
+            ID=$(find_id)
+          fi
+          if [ -z "$ID" ]; then echo "::error::Could not find or create D1 database $DB_NAME"; exit 1; fi
+          echo "D1 $DB_NAME: $ID"
+          sed -i "s/00000000-0000-0000-0000-000000000000/$ID/" "$CONFIG"
+
+      - name: Apply database migrations
+        run: npx wrangler d1 migrations apply DB --remote -c "$CONFIG"
+
+      - id: deploy
+        name: Deploy the worker
+        run: |
+          npx wrangler deploy -c "$CONFIG" | tee deploy.log
+          URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$URL" ]; then echo "::error::No workers.dev URL in the deploy output (is the workers.dev subdomain set up?)"; exit 1; fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Booking API: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set worker secrets (only those present in the repo)
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          for NAME in ADMIN_PASSWORD TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
+            if [ -n "${!NAME}" ]; then
+              printf '%s' "${!NAME}" | npx wrangler secret put "$NAME" -c "$CONFIG"
+            else
+              echo "$NAME not set, skipping"
+            fi
+          done
+          if [ -z "$ADMIN_PASSWORD" ]; then echo "::warning::ADMIN_PASSWORD is not set: the master's cabinet (/admin) stays closed."; fi
+
   build:
+    needs: [check, api]
+    # Runs when the API was deployed or skipped (no token yet), not when its deploy failed.
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.api.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,14 +108,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run build
+        env:
+          # Empty until the API is deployed: the booking page then shows the 'coming soon' message.
+          VITE_API_BASE: ${{ needs.api.outputs.url || vars.API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

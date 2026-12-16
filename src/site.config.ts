@@ -8,8 +8,8 @@ export type Service = {
   id: string
   name: string
   description: string
-  /** Minutes. Empty = duration not shown. */
-  duration?: number
+  /** Minutes; the booking schedule uses it. */
+  duration: number
   price: number
 }
 export type Photo = { title: string; photo: string }
@@ -21,7 +21,7 @@ export type SiteConfig = {
   shop: { name: string; city: string; address: string; mapLink: string; mapEmbed: string; hoursText: string[] }
   /** Пустая строка = строка/кнопка скрыта. */
   contacts: { phone: string; telegram: string; whatsapp: string; instagram: string; tiktok: string }
-  /** Куда ведут все кнопки «Записаться» (одна ссылка на весь сайт). */
+  /** Куда ведут все кнопки «Записаться»: '/book' = своя онлайн-запись сайта. Можно вписать внешнюю ссылку (https://…). */
   bookingHref: string
   /** Фон первого экрана; пустое поле = фон без фото. */
   hero: { eyebrow: string; title: string; titleAccent: string; subtitle: string; photo: string; photoMobile: string }
@@ -54,7 +54,7 @@ export const site: SiteConfig = {
     instagram: 'https://instagram.com/lyova_haircut',
     tiktok: 'https://www.tiktok.com/@barberlyova',
   },
-  bookingHref: 'https://n1317639.yclients.com/company/1199988/personal/menu?o=m6023823',
+  bookingHref: '/book',
   hero: {
     eyebrow: 'Барбер · Сочи',
     title: 'Лёва',
@@ -88,11 +88,11 @@ export const site: SiteConfig = {
     { id: 'beard', name: 'Моделирование бороды', description: 'Мытьё, оформление бороды, уход за кожей после бритья, укладка', duration: 40, price: 1200 },
     { id: 'shave', name: 'Королевское бритьё', description: 'Распаривание, бритьё безопасным лезвием, уход после бритья', duration: 40, price: 1500 },
     { id: 'head-shave', name: 'Бритьё головы', description: 'Гладкое бритьё головы с уходом', duration: 45, price: 1500 },
-    { id: 'perm', name: 'Биозавивка', description: 'Естественные локоны, объём и текстура без ежедневной укладки. Эффект в среднем 3–6 месяцев', price: 6000 },
-    { id: 'women-short', name: 'Женская короткая стрижка', description: 'Короткая стрижка, сушка феном, укладка', price: 1500 },
+    { id: 'perm', name: 'Биозавивка', description: 'Естественные локоны, объём и текстура без ежедневной укладки. Эффект в среднем 3–6 месяцев', duration: 120, price: 6000 },
+    { id: 'women-short', name: 'Женская короткая стрижка', description: 'Короткая стрижка, сушка феном, укладка', duration: 60, price: 1500 },
     { id: 'grey', name: 'Камуфляж седины', description: 'Окрашивание седины, сушка феном, укладка (1 зона)', duration: 30, price: 1500 },
-    { id: 'face-care', name: 'Уход для лица', description: 'Очищение, эксфолиация, распаривание', price: 1500 },
-    { id: 'scalp-care', name: 'Уход для головы', description: 'Уход за кожей головы и волосами', price: 1500 },
+    { id: 'face-care', name: 'Уход для лица', description: 'Очищение, эксфолиация, распаривание', duration: 30, price: 1500 },
+    { id: 'scalp-care', name: 'Уход для головы', description: 'Уход за кожей головы и волосами', duration: 30, price: 1500 },
     { id: 'wax', name: 'Горячий воск', description: 'Уши, нос, брови', duration: 15, price: 500 },
   ],
 }
