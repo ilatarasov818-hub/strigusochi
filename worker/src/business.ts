@@ -7,7 +7,7 @@ import { site } from '../../src/site.config'
  */
 export const defaultBusiness: Business = {
   name: site.brand,
-  master: `${site.barber.name}, ${site.barber.role.toLowerCase()} · ${site.shop.name}`,
+  master: `${site.hero.title}, ${site.barber.role.toLowerCase()} в ${site.shop.city}`,
   tagline: 'Онлайн-запись',
   address: site.shop.address,
   phone: site.contacts.phone,
