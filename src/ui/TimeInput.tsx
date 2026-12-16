@@ -22,7 +22,7 @@ export function TimeInput({
       onFocus={(e) => e.target.select()}
       aria-label={label}
       aria-invalid={invalid}
-      className={`h-10 w-[4.5rem] rounded-control bg-surface-2 px-2 text-center text-body text-fg-1 tabular-nums placeholder:text-fg-3 outline-none ring-inset transition focus:ring-2 focus:ring-accent ${invalid ? 'ring-2 ring-danger' : ''}`}
+      className={`h-10 w-[4.5rem] rounded-control bg-ink-3 px-2 text-center text-body text-fg tabular-nums placeholder:text-fg-3 outline-none ring-inset transition focus:ring-2 focus:ring-gold ${invalid ? 'ring-2 ring-danger' : 'ring-1 ring-gold/20'}`}
     />
   )
 }

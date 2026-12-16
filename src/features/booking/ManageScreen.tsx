@@ -3,31 +3,37 @@ import { formatDateLong, formatDuration, formatRange } from '../../lib/format'
 import type { ClientState } from '../../lib/manage'
 import type { Booking, Business } from '../../lib/types'
 import { goBack, navigate } from '../../platform/web/history'
-import { Button, IconButton } from '../../ui/Button'
+import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Dialog } from '../../ui/Dialog'
 import { Icon } from '../../ui/Icon'
 import { Loading } from '../../ui/Loading'
 import { EmptyState, ErrorText } from '../../ui/States'
-import { BusinessHeader } from './BusinessHeader'
+import { BookingShell } from './BookingShell'
+import { StepBar } from './BusinessHeader'
 import { BookingSummary } from './ContactStep'
 import { TimeStep } from './TimeStep'
+import { TELEGRAM, TELEGRAM_URL } from './contact'
 import { useManage } from './useManage'
 
 function StatusNote({ state, booking, business }: { state: ClientState; booking: Booking; business: Business }) {
-  const phone = (
-    <a href={`tel:${business.phone}`} className="inline-flex items-center gap-1 whitespace-nowrap text-accent-soft">
+  const phone = business.phone ? (
+    <a href={`tel:${business.phone}`} className="inline-flex items-center gap-1 whitespace-nowrap text-gold">
       <Icon name="phone" size={14} />
       {business.phone}
+    </a>
+  ) : (
+    <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-gold">
+      <Icon name="send" size={14} />@{TELEGRAM}
     </a>
   )
   if (state === 'active') return null
   const text = {
-    locked: <>До визита меньше {formatDuration(business.minLeadMinutes)}, поэтому изменить запись можно только по телефону: {phone}</>,
+    locked: <>До визита меньше {formatDuration(business.minLeadMinutes)}, поэтому изменить запись можно только напрямую у мастера: {phone}</>,
     past: <>Эта запись уже прошла. Будем рады видеть вас снова!</>,
     cancelled:
       booking.cancelledBy === 'master' ? (
-        <>Мастер отменил эту запись. Позвоните, чтобы подобрать другое время: {phone}</>
+        <>Мастер отменил эту запись. Свяжитесь с ним, чтобы подобрать другое время: {phone}</>
       ) : (
         <>Запись отменена. Время освободилось для других клиентов.</>
       ),
@@ -45,18 +51,15 @@ export function ManageScreen({ business, today, token }: { business: Business; t
   const rescheduling = m.mode === 'reschedule' && v?.state === 'active'
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
-      <div className="sticky top-0 z-10 -mx-4 flex items-center gap-1 bg-bg/85 px-2 py-2 backdrop-blur-xl">
-        <IconButton
-          icon="chevron-left"
-          label={rescheduling ? 'Назад' : 'На главную'}
-          onClick={rescheduling ? goBack : () => navigate('/book')}
-        />
-        <div className="min-w-0 flex-1">
-          <BusinessHeader business={business} compact />
-          <p className="text-caption text-fg-2">{rescheduling ? 'Перенос записи' : 'Ваша запись'}</p>
-        </div>
-      </div>
+    <BookingShell>
+      {rescheduling ? (
+        <StepBar step="Перенос записи" title={v.booking.serviceName} onBack={goBack} />
+      ) : (
+        <header className="flex flex-col gap-1 pt-2">
+          <p className="text-caption font-semibold tracking-[0.18em] text-gold uppercase">Ваша запись</p>
+          <h1 className="font-serif text-display font-medium">{business.master || business.name}</h1>
+        </header>
+      )}
 
       {!v && m.loaded.loading && <Loading />}
       {!v && m.loaded.error != null && (
@@ -148,6 +151,6 @@ export function ManageScreen({ business, today, token }: { business: Business; t
           </Button>
         </div>
       </Dialog>
-    </div>
+    </BookingShell>
   )
 }

@@ -1,5 +1,5 @@
-export function setBrandColor(color: string) {
-  document.documentElement.style.setProperty('--brand', color)
+export function getTitle(): string {
+  return document.title
 }
 
 export function setTitle(title: string) {

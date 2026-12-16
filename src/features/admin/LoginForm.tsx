@@ -10,13 +10,12 @@ export function LoginForm({ onLogin, error, checking }: { onLogin: (p: string) =
     if (value) onLogin(value)
   }
   return (
-    <form onSubmit={submit} className="mx-auto flex w-full max-w-sm animate-rise flex-col gap-4 px-4 pt-[20vh]">
-      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-surface text-accent-soft">
+    <form onSubmit={submit} className="flex w-full animate-rise flex-col gap-4 pt-[12vh]">
+      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-ink-2 text-gold ring-1 ring-gold/30">
         <Icon name="lock" size={26} />
       </span>
-      <h1 className="text-center text-display font-bold tracking-tight">Кабинет мастера</h1>
+      <h1 className="text-center font-serif text-headline font-medium">Кабинет мастера</h1>
       <TextField label="Пароль" type="password" autoComplete="current-password" value={value} onChange={setValue} error={error ?? undefined} autoFocus />
-      <p className="text-center text-caption text-fg-3">Демо-версия: пароль demo</p>
       <Button type="submit" size="lg" block loading={checking} disabled={!value}>
         Войти
       </Button>

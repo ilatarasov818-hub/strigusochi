@@ -4,6 +4,7 @@ import { WEEK } from '../../lib/settings'
 import type { Span } from '../../lib/types'
 import { Button } from '../../ui/Button'
 import { Card, SectionTitle } from '../../ui/Card'
+import { DaysOff } from './DaysOff'
 import { Loading } from '../../ui/Loading'
 import { ErrorText } from '../../ui/States'
 import { Switch } from '../../ui/Switch'
@@ -20,7 +21,7 @@ const PROFILE: { key: 'name' | 'master' | 'tagline' | 'address' | 'phone'; label
   { key: 'phone', label: 'Телефон', type: 'tel' },
 ]
 
-export function SettingsForm({ password, onSaved }: { password: string; onSaved: () => void }) {
+export function SettingsForm({ password, today, onSaved }: { password: string; today: string; onSaved: () => void }) {
   const s = useSettings(password, onSaved)
   const { draft, errors, update } = s
 
@@ -108,7 +109,7 @@ export function SettingsForm({ password, onSaved }: { password: string; onSaved:
 
       <section>
         <SectionTitle>Часы работы</SectionTitle>
-        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
+        <ul className="divide-y divide-gold/15 overflow-hidden rounded-card bg-ink-2 ring-1 ring-gold/15">
           {WEEK.map((day) => {
             const h = draft.hours[day]
             const err = errors[`hours.${day}`]
@@ -116,7 +117,7 @@ export function SettingsForm({ password, onSaved }: { password: string; onSaved:
               <li key={day} className="px-4 py-3">
                 <div className="flex min-h-10 items-center gap-3">
                   <Switch checked={h.on} onChange={(on) => setDay(day, { on })} label={weekdayName(day)} />
-                  <span className={`flex-1 text-body ${h.on ? 'text-fg-1' : 'text-fg-3'}`}>{weekdayName(day)}</span>
+                  <span className={`flex-1 text-body ${h.on ? 'text-fg' : 'text-fg-3'}`}>{weekdayName(day)}</span>
                   {h.on ? (
                     <div className="flex items-center gap-1.5">
                       <TimeInput label={`${weekdayName(day)}, начало`} value={h.start} onChange={(v) => setDay(day, { start: v })} invalid={Boolean(err)} />
@@ -139,7 +140,7 @@ export function SettingsForm({ password, onSaved }: { password: string; onSaved:
         <SectionTitle>Перерывы</SectionTitle>
         <div className="flex flex-col gap-3">
           {draft.breaks.length > 0 && (
-            <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
+            <ul className="divide-y divide-gold/15 overflow-hidden rounded-card bg-ink-2 ring-1 ring-gold/15">
               {draft.breaks.map((b, i) => (
                 <li key={i} className="px-4 py-3">
                   <div className="flex items-center gap-1.5">
@@ -172,7 +173,14 @@ export function SettingsForm({ password, onSaved }: { password: string; onSaved:
         </div>
       </section>
 
-      <div className="sticky bottom-0 -mx-4 flex flex-col gap-2 border-t border-line bg-bg/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+      <DaysOff
+        days={draft.daysOff}
+        today={today}
+        errors={errors}
+        onChange={(daysOff) => update((d) => ({ ...d, daysOff }))}
+      />
+
+      <div className="sticky bottom-0 -mx-4 flex flex-col gap-2 border-t border-gold/15 bg-ink/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
         {s.message && (
           <p role="status" className={`text-center text-caption ${s.message.ok ? 'text-success' : 'text-danger'}`}>
             {s.message.text}

@@ -11,6 +11,7 @@ export function useAdmin() {
   const [checking, setChecking] = useState(false)
 
   const bookings = useResource(password, () => api.adminBookings(password!), 30_000)
+  const notify = useResource(password && `${password}:notify`, () => api.notifyStatus(password!))
 
   const expired = bookings.error instanceof ApiError && bookings.error.code === 'unauthorized'
   useEffect(() => {
@@ -43,5 +44,5 @@ export function useAdmin() {
     bookings.refresh()
   }
 
-  return { password, login, logout, loginError, checking, bookings, cancel }
+  return { password, login, logout, loginError, checking, bookings, notify, cancel }
 }

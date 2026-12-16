@@ -12,12 +12,13 @@ export function TextField({
   multiline = false,
   autoFocus = false,
   suffix,
+  min,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   error?: string
-  type?: 'text' | 'tel' | 'password'
+  type?: 'text' | 'tel' | 'password' | 'date'
   inputMode?: 'text' | 'tel' | 'numeric'
   autoComplete?: string
   placeholder?: string
@@ -25,9 +26,11 @@ export function TextField({
   autoFocus?: boolean
   /** Unit shown inside the field on the right, e.g. "мин". */
   suffix?: string
+  /** Earliest date for `type="date"` (YYYY-MM-DD). */
+  min?: string
 }) {
   const id = useId()
-  const cls = `w-full rounded-control bg-surface px-4 text-body text-fg-1 placeholder:text-fg-3 outline-none ring-inset transition focus:ring-2 focus:ring-accent ${error ? 'ring-2 ring-danger' : 'ring-1 ring-line'}`
+  const cls = `w-full rounded-control bg-ink-2 px-4 text-body text-fg placeholder:text-fg-3 outline-none ring-inset transition focus:ring-2 focus:ring-gold ${error ? 'ring-2 ring-danger' : 'ring-1 ring-gold/25'}`
   return (
     <div>
       <label htmlFor={id} className="block px-1 pb-1.5 text-caption font-medium text-fg-2">
@@ -54,6 +57,7 @@ export function TextField({
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
             autoFocus={autoFocus}
+            min={min}
             aria-invalid={Boolean(error)}
             className={`${cls} h-12 ${suffix ? 'pr-12' : ''}`}
           />

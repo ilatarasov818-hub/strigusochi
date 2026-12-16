@@ -8,8 +8,10 @@ import { SectionTitle } from '../../ui/Card'
 import { Loading } from '../../ui/Loading'
 import { Segmented } from '../../ui/Segmented'
 import { EmptyState, ErrorText } from '../../ui/States'
+import { BookingShell } from '../booking/BookingShell'
 import { BookingRow } from './BookingRow'
 import { LoginForm } from './LoginForm'
+import { NotifyCard } from './NotifyCard'
 import { SettingsForm } from './SettingsForm'
 import { useAdmin } from './useAdmin'
 
@@ -32,23 +34,29 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'settings', label: 'Настройки' },
 ]
 
-export function AdminScreen({ business, onBusinessChange }: { business: Business; onBusinessChange: () => void }) {
+export function AdminScreen({ business, today, onBusinessChange }: { business: Business; today: string; onBusinessChange: () => void }) {
   const a = useAdmin()
   const [view, setView] = useState<View>('bookings')
   const [tab, setTab] = useState<AgendaFilter>('upcoming')
 
-  if (!a.password) return <LoginForm onLogin={a.login} error={a.loginError} checking={a.checking} />
+  if (!a.password) {
+    return (
+      <BookingShell>
+        <LoginForm onLogin={a.login} error={a.loginError} checking={a.checking} />
+      </BookingShell>
+    )
+  }
 
   const data = a.bookings.data
   const days = data && view === 'bookings' ? agenda(data.bookings, data.now, tab) : []
   const stats = data ? upcomingRevenue(data.bookings, data.now) : null
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
+    <BookingShell wide>
       <header className="flex items-center gap-2 pt-2">
         <div className="min-w-0 flex-1">
-          <h1 className="text-display font-bold tracking-tight">Кабинет</h1>
-          <p className="truncate text-body text-fg-2">{business.name} · демо: записи хранятся в этом браузере</p>
+          <p className="text-caption font-semibold tracking-[0.18em] text-gold uppercase">Кабинет мастера</p>
+          <h1 className="truncate font-serif text-headline font-medium">{business.name}</h1>
         </div>
         {view === 'bookings' && <IconButton icon="refresh" label="Обновить" onClick={a.bookings.refresh} />}
         <IconButton icon="logout" label="Выйти" onClick={a.logout} />
@@ -56,23 +64,24 @@ export function AdminScreen({ business, onBusinessChange }: { business: Business
 
       <Segmented options={VIEWS} value={view} onChange={setView} />
 
-      {view === 'settings' && <SettingsForm password={a.password} onSaved={onBusinessChange} />}
+      {view === 'settings' && <SettingsForm password={a.password} today={today} onSaved={onBusinessChange} />}
 
       {view === 'bookings' && stats && (
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-card bg-surface p-4">
+          <div className="rounded-card bg-ink-2 p-4 ring-1 ring-gold/15">
             <p className="text-caption text-fg-2">Впереди записей</p>
-            <p className="pt-1 text-display font-bold tabular-nums">{stats.count}</p>
+            <p className="pt-1 font-serif text-display font-semibold text-gold lining-nums">{stats.count}</p>
           </div>
-          <div className="rounded-card bg-surface p-4">
+          <div className="rounded-card bg-ink-2 p-4 ring-1 ring-gold/15">
             <p className="text-caption text-fg-2">На сумму</p>
-            <p className="pt-1 text-display font-bold tabular-nums">{formatPrice(stats.sum, business.currency)}</p>
+            <p className="pt-1 font-serif text-display font-semibold text-gold lining-nums">{formatPrice(stats.sum, business.currency)}</p>
           </div>
         </div>
       )}
 
       {view === 'bookings' && (
         <>
+          <NotifyCard password={a.password} status={a.notify} />
           <Segmented options={TABS} value={tab} onChange={setTab} />
         </>
       )}
@@ -87,13 +96,13 @@ export function AdminScreen({ business, onBusinessChange }: { business: Business
             {relativeDay(d.date, data!.now.date) ? `${relativeDay(d.date, data!.now.date)}, ` : ''}
             {formatDateLong(d.date)}
           </SectionTitle>
-          <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
+          <ul className="divide-y divide-gold/15 overflow-hidden rounded-card bg-ink-2 ring-1 ring-gold/15">
             {d.bookings.map((b) => (
               <BookingRow key={b.id} booking={b} currency={business.currency} onCancel={tab === 'upcoming' ? a.cancel : undefined} />
             ))}
           </ul>
         </section>
       ))}
-    </div>
+    </BookingShell>
   )
 }

@@ -12,6 +12,8 @@ export type Draft = {
   phone: string
   hours: Record<Weekday, DraftDay>
   breaks: Span[]
+  /** YYYY-MM-DD, sorted. */
+  daysOff: string[]
   services: DraftService[]
 }
 
@@ -36,6 +38,7 @@ export function toDraft(s: Settings): Draft {
     phone: s.phone,
     hours,
     breaks: s.breaks.map((b) => ({ ...b })),
+    daysOff: [...(s.daysOff ?? [])].sort(),
     services: s.services.map((sv) => ({
       key: draftKey(),
       id: sv.id,
@@ -61,6 +64,7 @@ export function fromDraft(d: Draft) {
     phone: d.phone,
     hours,
     breaks: d.breaks,
+    daysOff: d.daysOff,
     services: d.services.map((s) => ({
       id: s.id,
       name: s.name,

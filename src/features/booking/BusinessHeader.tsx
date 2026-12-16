@@ -1,24 +1,34 @@
-import { Icon } from '../../ui/Icon'
 import type { Business } from '../../lib/types'
+import { IconButton } from '../../ui/Button'
+import { Icon } from '../../ui/Icon'
+import { Ornament } from '../../ui/Section'
 
-export function BusinessHeader({ business, compact }: { business: Business; compact: boolean }) {
-  if (compact) {
-    return <p className="truncate text-body font-semibold">{business.name}</p>
-  }
+/** Title of the booking page, in the landing's serif style. */
+export function BusinessHeader({ business }: { business: Business }) {
   return (
-    <header className="flex flex-col items-center gap-3 pt-4 pb-2 text-center">
-      <span className="flex size-14 items-center justify-center rounded-card bg-deep text-accent-soft ring-1 ring-deep-2">
-        <Icon name="scissors" size={28} />
-      </span>
-      <div>
-        <h1 className="font-display text-title font-bold tracking-tight">{business.name}</h1>
-        <p className="pt-1 text-body text-fg-2">{business.master}</p>
-      </div>
-      <p className="max-w-xs text-body text-fg-2">{business.tagline}</p>
-      <p className="flex items-center gap-1 text-caption text-fg-3">
-        <Icon name="pin" size={14} />
-        {business.address}
-      </p>
+    <header className="flex flex-col items-center gap-3 pt-3 pb-1 text-center">
+      <p className="text-caption font-semibold tracking-[0.18em] text-gold uppercase">{business.tagline || 'Онлайн-запись'}</p>
+      <h1 className="font-serif text-headline font-medium text-balance">{business.master || business.name}</h1>
+      {business.address && (
+        <p className="flex items-center gap-1.5 text-caption text-fg-3">
+          <Icon name="pin" size={14} className="text-gold" />
+          {business.address}
+        </p>
+      )}
+      <Ornament className="w-32 pt-1" />
     </header>
+  )
+}
+
+/** Back button + where the visitor is in the flow. */
+export function StepBar({ title, step, onBack }: { title: string; step?: string; onBack: () => void }) {
+  return (
+    <div className="-mx-2 -mb-1 flex items-center gap-1">
+      <IconButton icon="chevron-left" label="Назад" onClick={onBack} />
+      <div className="min-w-0 flex-1">
+        {step && <p className="text-caption font-semibold tracking-[0.14em] text-gold uppercase">{step}</p>}
+        <p className="truncate font-serif text-title font-medium">{title}</p>
+      </div>
+    </div>
   )
 }

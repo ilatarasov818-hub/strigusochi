@@ -27,10 +27,10 @@ export function Dialog({
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-label={title}
-      className="m-0 mt-auto w-full max-w-none rounded-t-card bg-surface p-0 text-fg-1 sm:m-auto sm:max-w-sm sm:rounded-card"
+      className="m-0 mt-auto w-full max-w-none rounded-t-card bg-ink-2 p-0 text-fg ring-1 ring-gold/25 backdrop:bg-black/70 sm:m-auto sm:max-w-sm sm:rounded-card"
     >
       <div className="flex flex-col gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <h2 className="text-title font-semibold">{title}</h2>
+        <h2 className="font-serif text-display font-medium">{title}</h2>
         {children}
       </div>
     </dialog>

@@ -27,6 +27,11 @@ export function navigate(path: string) {
   window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
 }
 
+/** Real href for a path inside the app (base-aware), for <a> tags. */
+export function hrefFor(path: string): string {
+  return withPrefix(path)
+}
+
 export function absoluteUrl(path: string): string {
   return new URL(withPrefix(path), window.location.origin).href
 }

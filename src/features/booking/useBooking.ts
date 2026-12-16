@@ -7,7 +7,8 @@ import { saveToken } from './savedLinks'
 
 export type Step =
   | { name: 'service' }
-  | { name: 'time'; serviceId: string; date?: string }
+  /** `first`: opened straight on this step (`/book?service=…`), so Back leads to the service list. */
+  | { name: 'time'; serviceId: string; date?: string; first?: boolean }
   | { name: 'contact'; serviceId: string; date: string; start: number }
   | { name: 'done'; booking: Booking }
 
@@ -19,7 +20,7 @@ function isStep(value: unknown): value is Step {
 export function useBooking(services: Service[], initialServiceId?: string) {
   const [initial] = useState<Step>(() =>
     initialServiceId && services.some((s) => s.id === initialServiceId)
-      ? { name: 'time', serviceId: initialServiceId }
+      ? { name: 'time', serviceId: initialServiceId, first: true }
       : { name: 'service' },
   )
   const [step, setStep] = useState<Step>(initial)
@@ -87,6 +88,7 @@ export function useBooking(services: Service[], initialServiceId?: string) {
   }
 
   const restart = () => go({ name: 'service' })
+  const startedOnTime = step.name === 'time' && step.first === true
 
-  return { step, service, chooseService, chooseDate, chooseTime, submit, restart, submitting, submitError, fieldErrors, notice }
+  return { step, service, startedOnTime, chooseService, chooseDate, chooseTime, submit, restart, submitting, submitError, fieldErrors, notice }
 }

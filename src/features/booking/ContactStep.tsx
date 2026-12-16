@@ -26,8 +26,8 @@ export function BookingSummary({
 }) {
   return (
     <Card>
-      <p className="text-body font-semibold">{serviceName}</p>
-      <ul className="flex flex-col gap-1.5 pt-2 text-body text-fg-2">
+      <p className="font-serif text-title font-medium">{serviceName}</p>
+      <ul className="flex flex-col gap-1.5 pt-2 text-body text-fg-2 [&_svg]:text-gold">
         <li className="flex items-center gap-2">
           <Icon name="calendar" size={16} />
           {formatDateLong(date)}
@@ -41,9 +41,9 @@ export function BookingSummary({
           {business.address}
         </li>
       </ul>
-      <p className="mt-3 flex justify-between border-t border-line pt-3 text-body">
+      <p className="mt-3 flex justify-between border-t border-gold/15 pt-3 text-body">
         <span className="text-fg-2">К оплате на месте</span>
-        <span className="font-semibold tabular-nums">{formatPrice(price, business.currency)}</span>
+        <span className="font-serif text-title font-semibold text-gold lining-nums">{formatPrice(price, business.currency)}</span>
       </p>
     </Card>
   )

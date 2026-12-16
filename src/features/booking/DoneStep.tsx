@@ -23,10 +23,10 @@ export function DoneStep({ business, booking, onAgain }: { business: Business; b
   return (
     <section className="flex animate-rise flex-col gap-5 pt-6">
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="flex size-16 items-center justify-center rounded-full bg-success text-white">
+        <span className="flex size-16 items-center justify-center rounded-full bg-spruce text-gold-soft ring-1 ring-gold/50">
           <Icon name="check" size={34} />
         </span>
-        <h1 className="text-display font-bold tracking-tight">Вы записаны!</h1>
+        <h1 className="font-serif text-headline font-medium">Вы записаны!</h1>
         <p className="max-w-xs text-body text-fg-2">{booking.name}, ждём вас.</p>
       </div>
       <BookingSummary
@@ -39,12 +39,12 @@ export function DoneStep({ business, booking, onAgain }: { business: Business; b
       />
       {link && (
         <Card>
-          <p className="text-body font-semibold">Планы изменились?</p>
+          <p className="font-serif text-title font-medium">Планы изменились?</p>
           <p className="pt-1 text-caption text-fg-2">
             Перенести или отменить запись можно по вашей личной ссылке. Она сохранена на этом устройстве и в
             файле календаря.
           </p>
-          <div className="flex gap-2 pt-3">
+          <div className="flex flex-wrap gap-2 pt-3">
             <Button variant="secondary" icon={copied ? 'check' : 'link'} onClick={copy}>
               {copied ? 'Скопировано' : 'Скопировать ссылку'}
             </Button>

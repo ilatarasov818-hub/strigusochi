@@ -42,7 +42,7 @@ export function TimeStep({
   if (!selected) {
     return (
       <EmptyState icon="calendar" title="Свободного времени пока нет">
-        Все окна на ближайшие дни заняты. Загляните позже или позвоните нам.
+        Все окна на ближайшие дни заняты. Загляните позже или напишите мастеру.
       </EmptyState>
     )
   }
@@ -63,7 +63,7 @@ export function TimeStep({
               >
                 <span className="flex h-16 flex-col items-center justify-center">
                   <span className="text-caption opacity-70">{dayShort(d.date)}</span>
-                  <span className="text-title">{dayNumber(d.date)}</span>
+                  <span className="font-serif text-title font-semibold lining-nums">{dayNumber(d.date)}</span>
                 </span>
               </Chip>
             </div>
@@ -78,7 +78,7 @@ export function TimeStep({
         <div className="flex flex-col gap-4">
           {groupSlots(selected.slots).map((g) => (
             <div key={g.label}>
-              <p className="px-1 pb-2 text-caption text-fg-2">{g.label}</p>
+              <p className="px-1 pb-2 text-caption text-fg-3">{g.label}</p>
               <div className="grid grid-cols-4 gap-2">
                 {g.slots.map((t) => (
                   <Chip key={t} selected={false} onClick={() => onTime(selected.date, t)}>
