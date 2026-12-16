@@ -1,38 +1,47 @@
+import { bookingUrl } from '../../lib/booking'
 import { formatDuration, formatPrice } from '../../lib/format'
-import type { Business } from '../../lib/types'
-import { navigate } from '../../platform/web/history'
+import { site } from '../../site.config'
 import { Icon } from '../../ui/Icon'
-import { Section } from '../../ui/Section'
+import { Band, Heading } from '../../ui/Section'
+import { BookLink } from './BookLink'
 
-export function Services({ business }: { business: Business }) {
+export function Services() {
   return (
-    <Section id="services" eyebrow="Услуги и цены" title="Выберите услугу">
-      <ul className="grid gap-3 md:grid-cols-2 md:gap-4">
-        {business.services.map((s) => (
+    <Band id="services">
+      <Heading eyebrow="Услуги и цены" title="Прайс-лист" />
+      <ul className="grid gap-x-16 pt-12 md:grid-cols-2 md:pt-16">
+        {site.services.map((s) => (
           <li key={s.id}>
-            <button
-              type="button"
-              onClick={() => navigate(`/book?service=${encodeURIComponent(s.id)}`)}
-              className="group flex w-full items-center gap-4 rounded-card bg-surface p-5 text-left ring-1 ring-line transition hover:ring-accent/70 focus-visible:outline-2 focus-visible:outline-accent active:scale-[0.98]"
+            <a
+              href={bookingUrl(site.booking, s.yclientsId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Записаться: ${s.name}, ${formatPrice(s.price, site.currency)}`}
+              className="group block border-b border-gold/15 py-6 transition focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold"
             >
-              <span className="min-w-0 flex-1">
-                <span className="block text-title font-semibold">{s.name}</span>
-                {s.description && <span className="block pt-1 text-caption text-fg-2">{s.description}</span>}
-                <span className="flex items-center gap-1 pt-3 text-caption text-fg-3">
+              <span className="flex items-baseline gap-3">
+                <span className="font-serif text-title font-medium transition group-hover:text-gold-soft">{s.name}</span>
+                <span aria-hidden className="min-w-6 flex-1 -translate-y-1 border-b border-dotted border-gold/35" />
+                <span className="font-serif text-title font-semibold whitespace-nowrap text-gold lining-nums">{formatPrice(s.price, site.currency)}</span>
+              </span>
+              <span className="block pt-1.5 text-body text-fg-2">{s.description}</span>
+              <span className="flex items-center justify-between pt-3 text-caption text-fg-3">
+                <span className="flex items-center gap-1.5">
                   <Icon name="clock" size={14} />
                   {formatDuration(s.duration)}
                 </span>
-              </span>
-              <span className="flex flex-col items-end gap-2">
-                <span className="font-display text-title font-bold whitespace-nowrap">{formatPrice(s.price, business.currency)}</span>
-                <span className="flex items-center gap-1 text-caption font-semibold text-accent-soft transition group-hover:translate-x-0.5">
+                <span className="flex items-center gap-1.5 font-semibold text-gold transition group-hover:translate-x-1">
                   Записаться <Icon name="arrow-right" size={14} />
                 </span>
               </span>
-            </button>
+            </a>
           </li>
         ))}
       </ul>
-    </Section>
+      <div className="flex flex-col items-start gap-4 pt-12 sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-md text-body text-fg-3">Запись в онлайн-журнале барбершопа: выберите услугу, день и удобное время.</p>
+        <BookLink size="lg">{`Записаться к ${site.barber.nameDative}`}</BookLink>
+      </div>
+    </Band>
   )
 }
