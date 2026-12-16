@@ -1,5 +1,4 @@
 import { About } from './About'
-import { Atmosphere } from './Atmosphere'
 import { BookLink } from './BookLink'
 import { Contacts } from './Contacts'
 import { Footer } from './Footer'
@@ -19,7 +18,6 @@ export function LandingPage() {
         <Services />
         <Works />
         <Reviews />
-        <Atmosphere />
         <Contacts />
       </main>
       <Footer />
