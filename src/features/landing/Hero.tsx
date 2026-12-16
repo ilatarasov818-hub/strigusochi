@@ -1,10 +1,9 @@
-import { bookingUrl } from '../../lib/booking'
 import { formatPrice, plural } from '../../lib/format'
 import { assetUrl, scrollToId } from '../../platform/web/dom'
 import { site } from '../../site.config'
-import { buttonClass } from '../../ui/Button'
 import { Icon } from '../../ui/Icon'
 import { BookLink } from './BookLink'
+import { TelegramLink } from './TelegramLink'
 
 export function Hero() {
   const { hero, barber, shop } = site
@@ -56,9 +55,7 @@ export function Hero() {
             <p className="max-w-lg pt-6 text-lead text-fg-2">{hero.subtitle}</p>
             <div className="flex flex-col gap-3 pt-9 sm:flex-row">
               <BookLink size="lg">Записаться онлайн</BookLink>
-              <button type="button" onClick={() => scrollToId('services')} className={buttonClass('outline', 'lg')}>
-                Услуги и цены
-              </button>
+              <TelegramLink size="lg" />
             </div>
           </div>
           <aside className="hidden rounded-card bg-ink/70 p-2 ring-1 ring-gold/30 backdrop-blur-sm lg:block">
@@ -67,18 +64,13 @@ export function Hero() {
               <ul className="flex flex-col pt-4">
                 {popular.map((s) => (
                   <li key={s.id}>
-                    <a
-                      href={bookingUrl(site.booking, s.yclientsId)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-baseline gap-2 border-b border-gold/15 py-3"
-                    >
-                      <span className="font-serif text-lead transition group-hover:text-gold-soft">{s.name}</span>
+                    <div className="flex items-baseline gap-2 border-b border-gold/15 py-3">
+                      <span className="font-serif text-lead">{s.name}</span>
                       <span aria-hidden className="min-w-4 flex-1 border-b border-dotted border-gold/30" />
                       <span className="font-serif text-lead whitespace-nowrap text-gold lining-nums">
                         {formatPrice(s.price, site.currency)}
                       </span>
-                    </a>
+                    </div>
                   </li>
                 ))}
               </ul>

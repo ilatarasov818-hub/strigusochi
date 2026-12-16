@@ -20,9 +20,10 @@ function Row({ icon, label, children }: { icon: IconName; label: string; childre
 export function Contacts() {
   const { shop, contacts } = site
   const messengers = [
-    { href: contacts.telegram, label: 'Telegram', icon: 'send' as const },
+    { href: contacts.telegram, label: 'Написать в Telegram', icon: 'send' as const },
     { href: contacts.whatsapp, label: 'WhatsApp', icon: 'message' as const },
     { href: contacts.instagram, label: 'Instagram', icon: 'camera' as const },
+    { href: contacts.tiktok, label: 'TikTok', icon: 'link' as const },
   ].filter((m) => m.href)
   return (
     <Band tone="light" id="contacts">
