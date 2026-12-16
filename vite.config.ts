@@ -10,7 +10,7 @@ export default defineConfig(({ command, isPreview }) => ({
     react(),
     tailwindcss(),
     {
-      // GitHub Pages has no SPA rewrites: serve the app for deep links (/book, /my/..., /admin) too.
+      // GitHub Pages has no SPA rewrites: old deep links (/book, /admin) land on the page too.
       name: 'spa-404',
       closeBundle: () => copyFileSync('dist/index.html', 'dist/404.html'),
     },

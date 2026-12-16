@@ -1,51 +1,56 @@
 @import 'tailwindcss';
 
+/*
+ * Palette: warm charcoal + ivory, brass/gold accents, spruce green, a little cognac.
+ * Contrast (WCAG): fg/ink 15.5, fg-2/ink 9.6, fg-3/ink 5.6, gold/ink 8.0, on-cream/cream 15,
+ * on-cream-2/cream 6.8, gold-deep/cream 5.2, fg/spruce 8.3, gold/spruce-deep 5.6.
+ */
 @theme {
-  --color-bg: #050807;
-  --color-surface: #0c1411;
-  --color-surface-2: #13201a;
-  --color-line: #1f3329;
-  --color-fg-1: #f2f6f4;
-  --color-fg-2: #9fb3aa;
-  --color-fg-3: #6b7f75;
-  --color-accent: var(--brand, #1a7f56);
-  --color-accent-soft: #4fd394;
-  --color-deep: #0f3d2e;
-  --color-deep-2: #145a41;
-  --color-on-accent: #ffffff;
-  --color-danger: #ff5a52;
-  --color-success: #30b158;
+  --color-ink: #14120f;
+  --color-ink-2: #1c1915;
+  --color-ink-3: #25211c;
+  --color-fg: #f1e9db;
+  --color-fg-2: #c4b8a6;
+  --color-fg-3: #968b7b;
+  --color-gold: #c9a45c;
+  --color-gold-soft: #e2c88f;
+  --color-gold-deep: #7d5f24;
+  --color-cream: #f4eee3;
+  --color-cream-2: #ebe2d2;
+  --color-on-cream: #1e1a15;
+  --color-on-cream-2: #5b5045;
+  --color-spruce: #1f4a35;
+  --color-spruce-2: #285c43;
+  --color-spruce-deep: #16362a;
+  --color-cognac: #a5612e;
 
   --text-caption: 0.8125rem;
-  --text-caption--line-height: 1.1rem;
+  --text-caption--line-height: 1.15rem;
   --text-body: 0.9375rem;
-  --text-body--line-height: 1.45rem;
+  --text-body--line-height: 1.5rem;
   --text-lead: 1.0625rem;
-  --text-lead--line-height: 1.6rem;
-  --text-title: 1.1875rem;
-  --text-title--line-height: 1.5rem;
-  --text-display: 1.75rem;
-  --text-display--line-height: 2.1rem;
-  --text-headline: 2.125rem;
-  --text-headline--line-height: 2.4rem;
-  --text-hero: 3rem;
-  --text-hero--line-height: 3.1rem;
-  --text-hero-lg: 5rem;
-  --text-hero-lg--line-height: 5rem;
+  --text-lead--line-height: 1.7rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-display: 2rem;
+  --text-display--line-height: 2.25rem;
+  --text-headline: 2.5rem;
+  --text-headline--line-height: 2.75rem;
+  --text-hero: 3.75rem;
+  --text-hero--line-height: 3.75rem;
+  --text-hero-lg: 6.5rem;
+  --text-hero-lg--line-height: 6.25rem;
 
-  --radius-control: 0.875rem;
-  --radius-card: 1.25rem;
-
-  --shadow-glow: 0 10px 40px -10px rgb(31 157 107 / 0.55);
+  --radius-control: 0.375rem;
+  --radius-card: 0.5rem;
 
   --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-display: 'Unbounded', 'Manrope', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-serif: 'Cormorant Garamond', 'Times New Roman', Georgia, serif;
 
-  --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: none; }
-  }
+  /* Film grain, used as a background layer via bg-(image:--grain). */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.9 0 0 0 0 0.75 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Darker grain for light (ivory) sections. */
+  --grain-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.15 0 0 0 0.08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 html {
@@ -55,14 +60,9 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-bg);
-  color: var(--color-fg-1);
+  background: var(--color-ink);
+  color: var(--color-fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
 }
