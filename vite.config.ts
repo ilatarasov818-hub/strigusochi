@@ -15,5 +15,5 @@ export default defineConfig(({ command, isPreview }) => ({
       closeBundle: () => copyFileSync('dist/index.html', 'dist/404.html'),
     },
   ],
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'worker/**/*.test.ts'] },
 }))
