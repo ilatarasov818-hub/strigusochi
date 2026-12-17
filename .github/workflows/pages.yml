@@ -55,6 +55,9 @@ jobs:
         run: |
           token=$(printf '%s' "$RAW_API_TOKEN" | tr -d '[:space:]')
           account=$(printf '%s' "$RAW_ACCOUNT_ID" | tr -d '[:space:]')
+          # A copied label ("Account ID: ...") may come along; keep the 32-hex ID.
+          hex=$(printf '%s' "$account" | grep -oiE '[0-9a-f]{32}' | head -1 || true)
+          [ -n "$hex" ] && account=$hex
           echo "::add-mask::$token"
           echo "::add-mask::$account"
           # Report only the length and the offending characters, never the value.
