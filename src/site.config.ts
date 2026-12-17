@@ -84,7 +84,7 @@ export const site: SiteConfig = {
     points: ['Короткие стрижки и фейды', 'Длинные и кудрявые волосы', 'Биозавивка: объём на 3–6 месяцев', 'Борода и королевское бритьё'],
     photo: 'photos/master.webp',
   },
-  works: Array.from({ length: 8 }, (_, i) => {
+  works: Array.from({ length: 4 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0')
     return { title: `Клиент ${i + 1}`, before: `photos/ba-${n}-before.webp`, after: `photos/ba-${n}-after.webp` }
   }),
