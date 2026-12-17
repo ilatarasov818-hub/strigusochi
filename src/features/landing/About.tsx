@@ -39,10 +39,12 @@ export function About({ summary }: { summary: ReviewSummary | null }) {
           )}
           <div className="rounded-card bg-cream-2/70 p-6 ring-1 ring-gold-deep/25">
             <p className="text-caption font-semibold tracking-[0.18em] text-gold-deep uppercase">Где принимаю</p>
-            <p className="pt-2 font-serif text-display font-medium">{shop.name}</p>
-            <p className="flex items-center gap-2 pt-2 text-body text-on-cream-2">
-              <Icon name="pin" size={18} className="text-gold-deep" />
-              {shop.address}
+            <p className="flex items-center gap-2 pt-2 font-serif text-display font-medium">
+              <Icon name="pin" size={22} className="shrink-0 text-gold-deep" />
+              {shop.address.replace(`${shop.city}, `, '')}
+            </p>
+            <p className="pt-2 text-body text-on-cream-2">
+              {shop.city} · {shop.hoursText[0]}
             </p>
             {summary && (
               <>

@@ -1,6 +1,7 @@
 import { api } from '../../data/api'
 import { useResource } from '../../data/hooks'
 import { About } from './About'
+import { Barbershop } from './Barbershop'
 import { BookLink } from './BookLink'
 import { Contacts } from './Contacts'
 import { Footer } from './Footer'
@@ -22,6 +23,7 @@ export function LandingPage() {
         <Services />
         <Works />
         <Reviews data={reviews} />
+        <Barbershop />
         <Contacts />
       </main>
       <Footer />

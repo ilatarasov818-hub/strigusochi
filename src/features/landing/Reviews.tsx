@@ -70,7 +70,7 @@ function FirstReview() {
     <div className="flex flex-col gap-5 pt-8">
       <p className="max-w-xl text-lead text-fg-2">
         Здесь пока нет отзывов. Уже были на стрижке? Расскажите, как прошёл визит: ваш отзыв поможет другим выбрать
-        мастера.
+        мастера
       </p>
       <Stars value={0} size={26} />
     </div>
@@ -85,7 +85,7 @@ export function Reviews({ data }: { data: Resource<ReviewsData> }) {
         <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
           <Heading eyebrow="Отзывы клиентов" title="Спасибо, что выбираете нас" center />
           <Ornament className="w-40 py-6" />
-          <p className="text-lead text-fg-2">Отзывы клиентов скоро появятся здесь.</p>
+          <p className="text-lead text-fg-2">Отзывы клиентов скоро появятся здесь</p>
           <div className="flex w-full flex-col pt-9 sm:w-auto">
             <BookLink size="lg" variant="gold" />
           </div>

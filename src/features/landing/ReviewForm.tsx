@@ -44,8 +44,8 @@ export function ReviewForm() {
         <span className="flex size-12 items-center justify-center rounded-full bg-gold/15 text-gold ring-1 ring-gold/40">
           <Icon name="check" size={24} />
         </span>
-        <p className="font-serif text-title font-medium">Спасибо! Отзыв появится после проверки.</p>
-        <p className="text-body text-fg-2">Мастер прочитает его и опубликует на сайте.</p>
+        <p className="font-serif text-title font-medium">Спасибо! Отзыв появится после проверки</p>
+        <p className="text-body text-fg-2">Мастер прочитает его и опубликует на сайте</p>
       </div>
     )
   }
@@ -75,7 +75,7 @@ export function ReviewForm() {
       <Button type="submit" variant="gold" size="lg" block loading={sending}>
         Отправить отзыв
       </Button>
-      <p className="px-2 text-center text-caption text-fg-3">Отзыв появится на сайте после проверки мастером.</p>
+      <p className="px-2 text-center text-caption text-fg-3">Отзыв появится на сайте после проверки мастером</p>
     </form>
   )
 }

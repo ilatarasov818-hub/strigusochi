@@ -6,7 +6,7 @@ import { Wordmark } from './Wordmark'
 const LINKS = [
   { id: 'about', label: 'О мастере' },
   { id: 'services', label: 'Услуги' },
-  ...(site.works.length ? [{ id: 'works', label: 'Работы' }] : []),
+  ...(site.works.length ? [{ id: 'works', label: 'До и после' }] : []),
   { id: 'reviews', label: 'Отзывы' },
   { id: 'contacts', label: 'Контакты' },
 ]
