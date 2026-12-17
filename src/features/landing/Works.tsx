@@ -32,7 +32,7 @@ export function Works() {
         <Heading tone="light" eyebrow="Портфолио" title="До и после" />
         <p className="max-w-lg pt-5 text-lead text-on-cream-2">Кадры из моих роликов: слева клиент до стрижки, справа готовый результат</p>
       </div>
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-sm md:max-w-md">
         <div className="sticky top-16 z-10 grid grid-cols-2 gap-3 bg-cream/90 py-3 text-center font-serif text-title font-medium text-on-cream backdrop-blur-sm md:gap-6">
           <p>До</p>
           <p className="text-gold-deep">После</p>
