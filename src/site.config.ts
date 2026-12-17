@@ -56,8 +56,6 @@ export const site: SiteConfig = {
       { title: 'Зона ожидания с большим граффити', photo: 'photos/shop-02.webp' },
       { title: 'Рабочее место барбера', photo: 'photos/shop-03.webp' },
       { title: 'Гитара в кубинском стиле', photo: 'photos/shop-04.webp' },
-      { title: 'Лёва в барбершопе', photo: 'photos/shop-05.webp' },
-      { title: 'Лёва за работой', photo: 'photos/shop-06.webp' },
     ],
   },
   contacts: {
