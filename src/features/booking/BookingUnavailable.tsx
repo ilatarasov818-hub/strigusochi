@@ -1,10 +1,10 @@
 import { LinkButton } from '../../ui/Button'
 import { Ornament } from '../../ui/Section'
 import { BookingShell, HomeLink } from './BookingShell'
-import { TELEGRAM, TELEGRAM_URL } from './contact'
+import { site } from '../../site.config'
 
 
-/** Shown when the booking service is not set up or does not answer: send people to Telegram instead. */
+/** Shown when the booking service is not set up or does not answer: send people to the phone instead. */
 export function BookingUnavailable() {
   return (
     <BookingShell>
@@ -13,12 +13,12 @@ export function BookingUnavailable() {
         <h1 className="font-serif text-headline font-medium text-balance">Онлайн-запись скоро заработает</h1>
         <Ornament className="w-32" />
         <p className="max-w-xs text-lead text-fg-2">
-          А пока напишите в Telegram <span className="whitespace-nowrap text-gold-soft">@{TELEGRAM}</span> — подберём
+          А пока позвоните <span className="whitespace-nowrap text-gold-soft">{site.contacts.phone}</span> — подберём
           удобное время.
         </p>
         <div className="flex w-full flex-col gap-3 pt-3">
-          <LinkButton href={TELEGRAM_URL} size="lg" block icon="send">
-            Написать в Telegram
+          <LinkButton href={`tel:${site.contacts.phone.replace(/[^+\d]/g, '')}`} size="lg" block icon="phone">
+            Позвонить
           </LinkButton>
           <HomeLink className="py-2 text-body font-semibold text-gold transition hover:text-gold-soft">
             На главную

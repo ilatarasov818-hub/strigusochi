@@ -1,6 +1,5 @@
 import { scrollToId } from '../../platform/web/dom'
 import { site } from '../../site.config'
-import { LinkButton } from '../../ui/Button'
 import { BookLink } from './BookLink'
 import { Wordmark } from './Wordmark'
 
@@ -26,11 +25,6 @@ export function NavBar() {
             </button>
           ))}
         </nav>
-        {site.contacts.telegram && (
-          <LinkButton href={site.contacts.telegram} variant="outline" icon="send" label="Написать в Telegram">
-            <span className="hidden sm:inline">Telegram</span>
-          </LinkButton>
-        )}
         <BookLink />
       </div>
     </header>

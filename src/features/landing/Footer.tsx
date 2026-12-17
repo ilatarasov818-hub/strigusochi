@@ -1,5 +1,4 @@
 import { site } from '../../site.config'
-import { TelegramLink } from './TelegramLink'
 import { Wordmark } from './Wordmark'
 
 export function Footer() {
@@ -13,9 +12,6 @@ export function Footer() {
             {site.barber.name} (Лёва) · {site.barber.role.toLowerCase()} · {site.shop.city}
           </p>
           <p className="text-body text-fg-3">{site.shop.address}</p>
-          <div className="pt-1">
-            <TelegramLink variant="link" />
-          </div>
         </div>
         <p className="text-caption text-fg-3">© {new Date().getFullYear()} {site.brand}</p>
       </div>

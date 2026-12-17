@@ -20,7 +20,7 @@ export type SiteConfig = {
   barber: { name: string; /** «Записаться к …» */ nameDative: string; role: string; rating: string; reviewsCount: number }
   shop: { name: string; city: string; address: string; mapLink: string; mapEmbed: string; hoursText: string[] }
   /** Пустая строка = строка/кнопка скрыта. */
-  contacts: { phone: string; telegram: string; whatsapp: string; instagram: string; tiktok: string }
+  contacts: { phone: string; whatsapp: string; instagram: string; tiktok: string }
   /** Куда ведут все кнопки «Записаться»: '/book' = своя онлайн-запись сайта. Можно вписать внешнюю ссылку (https://…). */
   bookingHref: string
   /** Фон первого экрана; пустое поле = фон без фото. */
@@ -49,7 +49,6 @@ export const site: SiteConfig = {
   },
   contacts: {
     phone: '+7 967 645-45-30',
-    telegram: 'https://t.me/lyova19',
     whatsapp: '',
     instagram: 'https://instagram.com/lyova_haircut',
     tiktok: 'https://www.tiktok.com/@barberlyova',
@@ -69,7 +68,7 @@ export const site: SiteConfig = {
     paragraphs: [
       'Меня зовут Алексей, в Сочи меня знают как барбера Лёву. Стригу мужчин, подростков и детей — от короткого фейда до длинных и кудрявых волос.',
       'На каждом визите рассказываю и показываю, как правильно уложить стрижку, чтобы дома она выглядела так же, как в кресле.',
-      'Регулярно езжу на обучение и пробую новое. Процесс и готовые стрижки выкладываю в Telegram, TikTok и Instagram.',
+      'Регулярно езжу на обучение и пробую новое. Процесс и готовые стрижки выкладываю в TikTok и Instagram.',
     ],
     points: ['Короткие стрижки и фейды', 'Длинные и кудрявые волосы', 'Биозавивка: объём на 3–6 месяцев', 'Борода и королевское бритьё'],
     photo: 'photos/master.webp',
