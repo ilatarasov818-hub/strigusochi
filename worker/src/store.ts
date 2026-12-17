@@ -1,3 +1,4 @@
+import type { Review, ReviewInput, ReviewStatus } from '../../src/lib/review'
 import type { Settings } from '../../src/lib/settings'
 import type { Booking } from '../../src/lib/types'
 
@@ -46,6 +47,17 @@ function toBooking(r: Row): Booking {
   if (r.cancelled_by) b.cancelledBy = r.cancelled_by
   return b
 }
+
+type ReviewRow = { id: string; name: string; rating: number; text: string; status: ReviewStatus; created_at: string }
+
+const toReview = (r: ReviewRow): Review => ({
+  id: r.id,
+  name: r.name,
+  rating: r.rating,
+  text: r.text,
+  status: r.status,
+  createdAt: r.created_at,
+})
 
 /** An active booking on `date` overlapping [start, end), other than `except`. Params: date, end, start, except. */
 const OVERLAP = `SELECT 1 FROM bookings WHERE status = 'active' AND date = ? AND start < ? AND start + duration > ? AND id <> ?`
@@ -146,5 +158,49 @@ export class Store {
 
   setNotifyChatId(chatId: string) {
     return this.set('notify_chat_id', chatId)
+  }
+
+  /** Reviews with `status` (all of them without it), newest first. */
+  async reviews(status?: ReviewStatus, limit = 500): Promise<Review[]> {
+    const where = status ? 'WHERE status = ?' : ''
+    const stmt = this.db.prepare(`SELECT * FROM reviews ${where} ORDER BY created_at DESC, id LIMIT ?`)
+    const { results } = await (status ? stmt.bind(status, limit) : stmt.bind(limit)).all<ReviewRow>()
+    return results.map(toReview)
+  }
+
+  /** Count and sum of the published ratings. */
+  async reviewStats(): Promise<{ count: number; sum: number }> {
+    const r = await this.db
+      .prepare(`SELECT count(*) AS count, coalesce(sum(rating), 0) AS sum FROM reviews WHERE status = 'published'`)
+      .first<{ count: number; sum: number }>()
+    return { count: Number(r?.count ?? 0), sum: Number(r?.sum ?? 0) }
+  }
+
+  /** How many reviews this sender left since `sinceIso`. */
+  async reviewsFrom(ipHash: string, sinceIso: string): Promise<number> {
+    const r = await this.db
+      .prepare('SELECT count(*) AS n FROM reviews WHERE ip_hash = ? AND created_at >= ?')
+      .bind(ipHash, sinceIso)
+      .first<{ n: number }>()
+    return Number(r?.n ?? 0)
+  }
+
+  async addReview(id: string, input: ReviewInput, ipHash: string, createdAt: string): Promise<Review> {
+    await this.db
+      .prepare(`INSERT INTO reviews (id, name, rating, text, status, ip_hash, created_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)`)
+      .bind(id, input.name, input.rating, input.text, ipHash, createdAt)
+      .run()
+    return { id, ...input, status: 'pending', createdAt }
+  }
+
+  async setReviewStatus(id: string, status: ReviewStatus): Promise<Review | null> {
+    await this.db.prepare('UPDATE reviews SET status = ? WHERE id = ?').bind(status, id).run()
+    const r = await this.db.prepare('SELECT * FROM reviews WHERE id = ?').bind(id).first<ReviewRow>()
+    return r ? toReview(r) : null
+  }
+
+  async deleteReview(id: string): Promise<boolean> {
+    const { meta } = await this.db.prepare('DELETE FROM reviews WHERE id = ?').bind(id).run()
+    return meta.changes === 1
   }
 }

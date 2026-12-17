@@ -186,6 +186,82 @@ describe('booking API on D1', () => {
     expect((await t.app.request('/api/availability?service=short')).status).toBe(404)
   })
 
+  describe('reviews', () => {
+    const review = { name: 'Пётр', rating: 4, text: 'Хорошая стрижка, <b>рекомендую</b>' }
+    const ip = (n: number) => ({ 'cf-connecting-ip': `10.0.0.${n}` })
+    const publicList = async () => (await t.app.request('/api/reviews')).json()
+    const adminList = async () => (await (await t.app.request('/api/admin/reviews', { headers: auth })).json()).reviews
+
+    it('create review: a valid one is saved as pending and the master is notified', async () => {
+      await t.app.request('/api/admin/notify/link', post({}, auth))
+      const res = await t.app.request('/api/reviews', post(review, ip(1)))
+      expect(res.status).toBe(201)
+      const { review: saved } = await res.json()
+      expect(saved).toMatchObject({ name: 'Пётр', rating: 4 })
+      expect(saved.status).toBeUndefined()
+      expect(t.last()).toContain('Новый отзыв')
+      expect(t.last()).toContain('★★★★☆')
+      expect(t.last()).toContain('&lt;b&gt;рекомендую')
+      expect(await adminList()).toMatchObject([{ id: saved.id, status: 'pending' }])
+      // Not public until approved.
+      expect(await publicList()).toEqual({ reviews: [], summary: { count: 0, average: 0 } })
+    })
+
+    it('create review: invalid input and the honeypot are rejected', async () => {
+      const bad = await t.app.request('/api/reviews', post({ ...review, rating: 0, text: 'ок' }))
+      expect(bad.status).toBe(400)
+      expect(Object.keys((await bad.json()).fields).sort()).toEqual(['rating', 'text'])
+      expect((await t.app.request('/api/reviews', post({ ...review, website: 'spam.example' }))).status).toBe(400)
+      expect((await t.app.request('/api/reviews', { method: 'POST', body: 'nope' })).status).toBe(400)
+      expect(await adminList()).toEqual([])
+    })
+
+    it('create review: rate limited per IP', async () => {
+      for (let i = 0; i < 3; i++) expect((await t.app.request('/api/reviews', post(review, ip(1)))).status).toBe(201)
+      expect((await t.app.request('/api/reviews', post(review, ip(1)))).status).toBe(429)
+      expect((await t.app.request('/api/reviews', post(review, ip(2)))).status).toBe(201)
+      expect(t.db.raw.exec('SELECT ip_hash FROM reviews')[0].values.flat().every((h) => /^[0-9a-f]{64}$/.test(String(h)))).toBe(true)
+    })
+
+    it('public list returns only approved ones, newest first, with the average', async () => {
+      const ids: string[] = []
+      for (const [i, rating] of [5, 4, 2].entries()) {
+        const { review: r } = await (await t.app.request('/api/reviews', post({ ...review, rating }, ip(i)))).json()
+        ids.push(r.id)
+      }
+      // Distinct timestamps for the order check.
+      t.db.raw.run(`UPDATE reviews SET created_at = '2026-10-0' || rating || 'T00:00:00Z'`)
+      await t.app.request(`/api/admin/reviews/${ids[0]}/publish`, post({}, auth))
+      await t.app.request(`/api/admin/reviews/${ids[1]}/publish`, post({}, auth))
+      const list = await publicList()
+      expect(list.summary).toEqual({ count: 2, average: 4.5 })
+      expect(list.reviews.map((r: { rating: number }) => r.rating)).toEqual([5, 4])
+      expect(list.reviews[0].status).toBeUndefined()
+
+      await t.app.request(`/api/admin/reviews/${ids[0]}/hide`, post({}, auth))
+      expect((await publicList()).summary).toEqual({ count: 1, average: 4 })
+      expect((await adminList()).map((r: { status: string }) => r.status).sort()).toEqual(['hidden', 'pending', 'published'])
+
+      const del = await t.app.request(`/api/admin/reviews/${ids[1]}`, { method: 'DELETE', headers: auth })
+      expect(await del.json()).toEqual({ deleted: true })
+      expect(await publicList()).toEqual({ reviews: [], summary: { count: 0, average: 0 } })
+      expect((await t.app.request(`/api/admin/reviews/${ids[1]}`, { method: 'DELETE', headers: auth })).status).toBe(404)
+      expect((await t.app.request('/api/admin/reviews/nope/publish', post({}, auth))).status).toBe(404)
+    })
+
+    it('admin approve/hide/delete require auth', async () => {
+      const { review: r } = await (await t.app.request('/api/reviews', post(review))).json()
+      const wrong = { authorization: 'Bearer nope' }
+      for (const headers of [{}, wrong]) {
+        expect((await t.app.request('/api/admin/reviews', { headers })).status).toBe(401)
+        expect((await t.app.request(`/api/admin/reviews/${r.id}/publish`, post({}, headers))).status).toBe(401)
+        expect((await t.app.request(`/api/admin/reviews/${r.id}/hide`, post({}, headers))).status).toBe(401)
+        expect((await t.app.request(`/api/admin/reviews/${r.id}`, { method: 'DELETE', headers })).status).toBe(401)
+      }
+      expect(await adminList()).toMatchObject([{ id: r.id, status: 'pending' }])
+    })
+  })
+
   it('allows the site and localhost origins only', async () => {
     const pre = (origin: string) =>
       t.app.request('/api/bookings', {

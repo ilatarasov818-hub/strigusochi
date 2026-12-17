@@ -12,6 +12,7 @@ import { BookingShell } from '../booking/BookingShell'
 import { BookingRow } from './BookingRow'
 import { LoginForm } from './LoginForm'
 import { NotifyCard } from './NotifyCard'
+import { ReviewsPanel } from './ReviewsPanel'
 import { SettingsForm } from './SettingsForm'
 import { useAdmin } from './useAdmin'
 
@@ -27,12 +28,8 @@ const EMPTY = {
   cancelled: 'Отменённых записей нет',
 }
 
-type View = 'bookings' | 'settings'
+type View = 'bookings' | 'reviews' | 'settings'
 
-const VIEWS: { id: View; label: string }[] = [
-  { id: 'bookings', label: 'Записи' },
-  { id: 'settings', label: 'Настройки' },
-]
 
 export function AdminScreen({ business, today, onBusinessChange }: { business: Business; today: string; onBusinessChange: () => void }) {
   const a = useAdmin()
@@ -47,6 +44,12 @@ export function AdminScreen({ business, today, onBusinessChange }: { business: B
     )
   }
 
+  const pending = a.reviews.data?.reviews.filter((r) => r.status === 'pending').length ?? 0
+  const views: { id: View; label: string }[] = [
+    { id: 'bookings', label: 'Записи' },
+    { id: 'reviews', label: pending ? `Отзывы · ${pending}` : 'Отзывы' },
+    { id: 'settings', label: 'Настройки' },
+  ]
   const data = a.bookings.data
   const days = data && view === 'bookings' ? agenda(data.bookings, data.now, tab) : []
   const stats = data ? upcomingRevenue(data.bookings, data.now) : null
@@ -58,11 +61,15 @@ export function AdminScreen({ business, today, onBusinessChange }: { business: B
           <p className="text-caption font-semibold tracking-[0.18em] text-gold uppercase">Кабинет мастера</p>
           <h1 className="truncate font-serif text-headline font-medium">{business.name}</h1>
         </div>
-        {view === 'bookings' && <IconButton icon="refresh" label="Обновить" onClick={a.bookings.refresh} />}
+        {view !== 'settings' && (
+          <IconButton icon="refresh" label="Обновить" onClick={view === 'reviews' ? a.reviews.refresh : a.bookings.refresh} />
+        )}
         <IconButton icon="logout" label="Выйти" onClick={a.logout} />
       </header>
 
-      <Segmented options={VIEWS} value={view} onChange={setView} />
+      <Segmented options={views} value={view} onChange={setView} />
+
+      {view === 'reviews' && <ReviewsPanel reviews={a.reviews} onAction={a.reviewAction} />}
 
       {view === 'settings' && <SettingsForm password={a.password} today={today} onSaved={onBusinessChange} />}
 

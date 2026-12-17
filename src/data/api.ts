@@ -1,4 +1,5 @@
 import type { ClientView } from '../lib/manage'
+import type { PublicReview, Review, ReviewInput, ReviewSummary } from '../lib/review'
 import type { Settings } from '../lib/settings'
 import type { Booking, BookingInput, Business, DaySlots, Now } from '../lib/types'
 
@@ -41,6 +42,10 @@ export const api = {
   book: (input: BookingInput) =>
     request<{ booking: Booking }>('/api/bookings', { method: 'POST', body: JSON.stringify(input) }),
 
+  reviews: () => request<{ reviews: PublicReview[]; summary: ReviewSummary }>('/api/reviews'),
+  addReview: (input: ReviewInput & { website: string }) =>
+    request<{ review: PublicReview }>('/api/reviews', { method: 'POST', body: JSON.stringify(input) }),
+
   my: (token: string) => request<ClientView>(`/api/my/${encodeURIComponent(token)}`),
   myAvailability: (token: string) => request<{ days: DaySlots[] }>(`/api/my/${encodeURIComponent(token)}/availability`),
   myCancel: (token: string) => request<ClientView>(`/api/my/${encodeURIComponent(token)}/cancel`, { method: 'POST' }),
@@ -56,6 +61,13 @@ export const api = {
   settings: (password: string) => request<{ settings: Settings }>('/api/admin/settings', { password }),
   saveSettings: (password: string, settings: unknown) =>
     request<{ settings: Settings }>('/api/admin/settings', { method: 'PUT', password, body: JSON.stringify(settings) }),
+  adminReviews: (password: string) => request<{ reviews: Review[] }>('/api/admin/reviews', { password }),
+  publishReview: (password: string, id: string) =>
+    request<{ review: Review }>(`/api/admin/reviews/${encodeURIComponent(id)}/publish`, { method: 'POST', password }),
+  hideReview: (password: string, id: string) =>
+    request<{ review: Review }>(`/api/admin/reviews/${encodeURIComponent(id)}/hide`, { method: 'POST', password }),
+  deleteReview: (password: string, id: string) =>
+    request<{ deleted: boolean }>(`/api/admin/reviews/${encodeURIComponent(id)}`, { method: 'DELETE', password }),
   notifyStatus: (password: string) => request<NotifyStatus>('/api/admin/notify', { password }),
   notifyLink: (password: string) => request<{ linked: boolean }>('/api/admin/notify/link', { method: 'POST', password }),
   notifyTest: (password: string) => request<{ ok: boolean }>('/api/admin/notify/test', { method: 'POST', password }),
@@ -66,7 +78,7 @@ export function isUnavailable(err: unknown): boolean {
   if (!(err instanceof ApiError)) return false
   if (err.code === 'offline' || err.code === 'not_configured' || err.code === 'server_error') return true
   if (err.status === 0 || err.status >= 500) return true
-  return err.status === 404 && err.path === '/api/business'
+  return err.status === 404 && (err.path === '/api/business' || err.path === '/api/reviews')
 }
 
 export function errorText(err: unknown): string {
@@ -86,6 +98,10 @@ export function errorText(err: unknown): string {
       return 'Такой услуги больше нет. Выберите другую.'
     case 'bad_settings':
       return 'Проверьте поля, отмеченные красным.'
+    case 'bad_review':
+      return 'Проверьте поля, отмеченные красным.'
+    case 'too_many':
+      return 'Слишком много отзывов подряд. Попробуйте позже.'
     case 'unauthorized':
       return 'Неверный пароль.'
     case 'no_token':

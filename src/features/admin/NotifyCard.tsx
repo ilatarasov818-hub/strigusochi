@@ -6,8 +6,8 @@ import { Card } from '../../ui/Card'
 import { Icon } from '../../ui/Icon'
 
 function statusText({ configured, linked, fixed }: NotifyStatus): string {
-  if (fixed) return 'Включены: новые записи и отмены приходят в Telegram-чат, который указал владелец сайта.'
-  if (linked) return 'Включены: новые записи и отмены приходят вам в Telegram.'
+  if (fixed) return 'Включены: новые записи, отмены и отзывы приходят в Telegram-чат, который указал владелец сайта.'
+  if (linked) return 'Включены: новые записи, отмены и отзывы приходят вам в Telegram.'
   if (configured) return 'Напишите боту уведомлений /start в Telegram, затем нажмите «Подключить».'
   return 'Пока выключены: бот для уведомлений ещё не подключён. Попросите того, кто настраивал сайт, подключить его.'
 }
