@@ -6,14 +6,14 @@ import { Icon } from '../../ui/Icon'
 import { BookLink } from './BookLink'
 import { reviewsCount } from './Reviews'
 
-/** `summary` = published reviews; without them the first fact is the master's speciality. */
+/** `summary` = published reviews; without them the first fact is the price of the main haircut. */
 export function Hero({ summary }: { summary: ReviewSummary | null }) {
-  const { hero, about, shop } = site
+  const { hero, shop } = site
   const popular = site.services.slice(0, 5)
   const facts = [
     summary
       ? { icon: 'star' as const, text: `${formatRating(summary.average)} · ${reviewsCount(summary.count)}` }
-      : { icon: 'scissors' as const, text: about.lead },
+      : { icon: 'scissors' as const, text: `Мужская стрижка · ${formatPrice(site.services[0].price, site.currency)}` },
     { icon: 'pin' as const, text: shop.address.replace(`${shop.city}, `, '') },
     { icon: 'clock' as const, text: shop.hoursText[0] },
   ]
