@@ -17,7 +17,8 @@ export type Photo = { title: string; photo: string }
 export type SiteConfig = {
   /** Личный бренд (как ник в TikTok): логотип в шапке и подвале. */
   brand: string
-  barber: { name: string; /** «Записаться к …» */ nameDative: string; role: string; rating: string; reviewsCount: number }
+  /** Рейтинг и число отзывов считаются из опубликованных отзывов (кабинет мастера → «Отзывы»). */
+  barber: { name: string; /** «Записаться к …» */ nameDative: string; role: string }
   shop: { name: string; city: string; address: string; mapLink: string; mapEmbed: string; hoursText: string[] }
   /** Пустая строка = строка/кнопка скрыта. */
   contacts: { phone: string; whatsapp: string; instagram: string; tiktok: string }
@@ -38,7 +39,7 @@ const address = 'Сочи, ул. Гагарина, 49'
 
 export const site: SiteConfig = {
   brand,
-  barber: { name: 'Алексей', nameDative: 'Лёве', role: 'Барбер', rating: '5.0', reviewsCount: 12 },
+  barber: { name: 'Алексей', nameDative: 'Лёве', role: 'Барбер' },
   shop: {
     name: 'Барбершоп «Куба»',
     city: 'Сочи',

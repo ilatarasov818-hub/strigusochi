@@ -11,6 +11,7 @@ export function useAdmin() {
   const [checking, setChecking] = useState(false)
 
   const bookings = useResource(password, () => api.adminBookings(password!), 30_000)
+  const reviews = useResource(password && `${password}:reviews`, () => api.adminReviews(password!), 60_000)
   const notify = useResource(password && `${password}:notify`, () => api.notifyStatus(password!))
 
   const expired = bookings.error instanceof ApiError && bookings.error.code === 'unauthorized'
@@ -44,5 +45,13 @@ export function useAdmin() {
     bookings.refresh()
   }
 
-  return { password, login, logout, loginError, checking, bookings, notify, cancel }
+  /** Publish, hide or delete a review, then reload the list. */
+  const reviewAction = async (action: 'publish' | 'hide' | 'delete', id: string) => {
+    if (action === 'publish') await api.publishReview(password!, id)
+    else if (action === 'hide') await api.hideReview(password!, id)
+    else await api.deleteReview(password!, id)
+    reviews.refresh()
+  }
+
+  return { password, login, logout, loginError, checking, bookings, notify, cancel, reviews, reviewAction }
 }

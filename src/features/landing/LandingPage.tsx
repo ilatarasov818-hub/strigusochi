@@ -1,3 +1,5 @@
+import { api } from '../../data/api'
+import { useResource } from '../../data/hooks'
 import { About } from './About'
 import { BookLink } from './BookLink'
 import { Contacts } from './Contacts'
@@ -9,15 +11,17 @@ import { Services } from './Services'
 import { Works } from './Works'
 
 export function LandingPage() {
+  const reviews = useResource('reviews', api.reviews)
+  const summary = reviews.data?.summary.count ? reviews.data.summary : null
   return (
     <>
       <NavBar />
       <main>
-        <Hero />
-        <About />
+        <Hero summary={summary} />
+        <About summary={summary} />
         <Services />
         <Works />
-        <Reviews />
+        <Reviews data={reviews} />
         <Contacts />
       </main>
       <Footer />

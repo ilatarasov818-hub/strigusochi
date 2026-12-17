@@ -1,9 +1,10 @@
 import { assetUrl } from '../../platform/web/dom'
+import { formatRating, type ReviewSummary } from '../../lib/review'
 import { site } from '../../site.config'
 import { Icon } from '../../ui/Icon'
 import { Band, Heading, Ornament } from '../../ui/Section'
 
-export function About() {
+export function About({ summary }: { summary: ReviewSummary | null }) {
   const { about, shop, barber } = site
   return (
     <Band tone="light" id="about">
@@ -43,13 +44,17 @@ export function About() {
               <Icon name="pin" size={18} className="text-gold-deep" />
               {shop.address}
             </p>
-            <Ornament tone="light" className="py-4" />
-            <p className="flex items-center gap-2 text-body text-on-cream-2">
-              <Icon name="star" size={18} className="fill-current text-gold-deep" />
-              <span>
-                <span className="font-semibold text-on-cream">{barber.rating}</span> · оценка клиентов
-              </span>
-            </p>
+            {summary && (
+              <>
+                <Ornament tone="light" className="py-4" />
+                <p className="flex items-center gap-2 text-body text-on-cream-2">
+                  <Icon name="star" size={18} className="fill-current text-gold-deep" />
+                  <span>
+                    <span className="font-semibold text-on-cream">{formatRating(summary.average)}</span> · оценка клиентов
+                  </span>
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>

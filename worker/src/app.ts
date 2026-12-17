@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
 import { formatDateLong, formatPrice, formatRange } from '../../src/lib/format'
 import { clientState } from '../../src/lib/manage'
+import { parseReviewInput, type PublicReview, type Review } from '../../src/lib/review'
 import { prettyPhone } from '../../src/lib/phone'
 import { parseSettings, pickSettings } from '../../src/lib/settings'
 import { availability, freeSlots } from '../../src/lib/slots'
@@ -56,6 +57,26 @@ export function bookingMessage(title: string, b: Booking, currency: string, note
   return lines.join('\n')
 }
 
+/** Reviews one sender (IP) may leave per hour. */
+export const REVIEWS_PER_HOUR = 3
+
+export function reviewMessage(r: Review): string {
+  return [
+    '<b>⭐ Новый отзыв</b>',
+    `${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} · ${escapeHtml(r.name)}`,
+    escapeHtml(r.text),
+    '',
+    'На сайте он появится после того, как вы его опубликуете: кабинет мастера → «Отзывы».',
+  ].join('\n')
+}
+
+const publicReview = (r: Review): PublicReview => ({ id: r.id, name: r.name, rating: r.rating, text: r.text, createdAt: r.createdAt })
+
+async function sha256(text: string): Promise<string> {
+  const raw = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+  return Array.from(raw, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** Run after the response when the platform allows it (Workers), otherwise wait (tests). */
 async function later(c: Context, task: Promise<unknown>) {
   let ctx: { waitUntil(p: Promise<unknown>): void } | undefined
@@ -84,7 +105,7 @@ export function createApp({
     '/api/*',
     cors({
       origin: (origin) => (origins.includes(origin) || LOCAL.test(origin) ? origin : null),
-      allowMethods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowHeaders: ['content-type', 'authorization'],
       maxAge: 86400,
     }),
@@ -149,6 +170,28 @@ export function createApp({
     if (!(await store.addBooking(booking))) return c.json({ error: 'slot_taken' }, 409)
     await notify(c, bookingMessage('🆕 Новая запись', booking, b.currency))
     return c.json({ booking }, 201)
+  })
+
+  app.get('/api/reviews', async (c) => {
+    const [reviews, { count, sum }] = await Promise.all([store.reviews('published', 100), store.reviewStats()])
+    const average = count ? Math.round((sum / count) * 10) / 10 : 0
+    return c.json({ reviews: reviews.map(publicReview), summary: { count, average } })
+  })
+
+  app.post('/api/reviews', async (c) => {
+    const body = await c.req.json().catch(() => null)
+    // Hidden field only bots fill in.
+    if (body?.website) return c.json({ error: 'bad_request' }, 400)
+    const parsed = parseReviewInput(body)
+    if (!parsed.ok) return c.json({ error: 'bad_review', fields: parsed.errors }, 400)
+    const ip = c.req.header('cf-connecting-ip') ?? ''
+    const ipHash = ip ? await sha256(`review:${ip}`) : ''
+    const now = clock()
+    const hourAgo = new Date(now.getTime() - 3600_000).toISOString()
+    if (ipHash && (await store.reviewsFrom(ipHash, hourAgo)) >= REVIEWS_PER_HOUR) return c.json({ error: 'too_many' }, 429)
+    const review = await store.addReview(crypto.randomUUID(), parsed.input, ipHash, now.toISOString())
+    await notify(c, reviewMessage(review))
+    return c.json({ review: publicReview(review) }, 201)
   })
 
   // The client's own link: the token is the only credential, so it is long and random.
@@ -221,6 +264,19 @@ export function createApp({
     return c.json({ booking })
   })
 
+  admin.get('/reviews', async (c) => c.json({ reviews: await store.reviews() }))
+
+  for (const [action, status] of [['publish', 'published'], ['hide', 'hidden']] as const) {
+    admin.post(`/reviews/:id/${action}`, async (c) => {
+      const review = await store.setReviewStatus(c.req.param('id'), status)
+      return review ? c.json({ review }) : c.json({ error: 'not_found' }, 404)
+    })
+  }
+
+  admin.delete('/reviews/:id', async (c) =>
+    (await store.deleteReview(c.req.param('id'))) ? c.json({ deleted: true }) : c.json({ error: 'not_found' }, 404),
+  )
+
   admin.get('/notify', async (c) =>
     c.json({ configured: notifier.configured, linked: Boolean(await chatId()), fixed: Boolean(fixedChatId) }),
   )
@@ -230,7 +286,7 @@ export function createApp({
     const id = await notifier.latestChat()
     if (!id) return c.json({ error: 'no_messages' }, 400)
     await store.setNotifyChatId(id)
-    await notifier.send(id, '✅ Готово! Сюда будут приходить новые записи и отмены.')
+    await notifier.send(id, '✅ Готово! Сюда будут приходить новые записи, отмены и отзывы.')
     return c.json({ linked: true })
   })
 

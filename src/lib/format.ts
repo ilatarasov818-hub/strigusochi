@@ -42,6 +42,11 @@ export function formatDateLong(date: string): string {
   return `${DAY_FULL[weekdayOf(date)]}, ${dayNumber(date)} ${month}`
 }
 
+/** "12 октября 2026" from an ISO timestamp. */
+export function formatDateFull(iso: string): string {
+  return `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`
+}
+
 export function formatRange(start: number, duration: number): string {
   return `${formatHm(start)}–${formatHm(start + duration)}`
 }

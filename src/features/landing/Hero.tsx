@@ -1,17 +1,19 @@
-import { formatPrice, plural } from '../../lib/format'
+import { formatPrice } from '../../lib/format'
+import { formatRating, type ReviewSummary } from '../../lib/review'
 import { assetUrl, scrollToId } from '../../platform/web/dom'
 import { site } from '../../site.config'
 import { Icon } from '../../ui/Icon'
 import { BookLink } from './BookLink'
+import { reviewsCount } from './Reviews'
 
-export function Hero() {
-  const { hero, barber, shop } = site
+/** `summary` = published reviews; without them the first fact is the master's speciality. */
+export function Hero({ summary }: { summary: ReviewSummary | null }) {
+  const { hero, about, shop } = site
   const popular = site.services.slice(0, 5)
   const facts = [
-    {
-      icon: 'star' as const,
-      text: `${barber.rating} · ${barber.reviewsCount} ${plural(barber.reviewsCount, 'отзыв', 'отзыва', 'отзывов')}`,
-    },
+    summary
+      ? { icon: 'star' as const, text: `${formatRating(summary.average)} · ${reviewsCount(summary.count)}` }
+      : { icon: 'scissors' as const, text: about.lead },
     { icon: 'pin' as const, text: shop.address.replace(`${shop.city}, `, '') },
     { icon: 'clock' as const, text: shop.hoursText[0] },
   ]
