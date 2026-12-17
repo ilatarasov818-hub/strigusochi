@@ -13,7 +13,6 @@ import { BookingShell } from './BookingShell'
 import { StepBar } from './BusinessHeader'
 import { BookingSummary } from './ContactStep'
 import { TimeStep } from './TimeStep'
-import { TELEGRAM, TELEGRAM_URL } from './contact'
 import { useManage } from './useManage'
 
 function StatusNote({ state, booking, business }: { state: ClientState; booking: Booking; business: Business }) {
@@ -23,9 +22,7 @@ function StatusNote({ state, booking, business }: { state: ClientState; booking:
       {business.phone}
     </a>
   ) : (
-    <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-gold">
-      <Icon name="send" size={14} />@{TELEGRAM}
-    </a>
+    <>по телефону</>
   )
   if (state === 'active') return null
   const text = {

@@ -3,7 +3,6 @@ import { site } from '../../site.config'
 import { Icon } from '../../ui/Icon'
 import { Band, Heading } from '../../ui/Section'
 import { BookLink } from './BookLink'
-import { TelegramLink } from './TelegramLink'
 
 export function Services() {
   return (
@@ -30,10 +29,9 @@ export function Services() {
         ))}
       </ul>
       <div className="flex flex-col items-start gap-4 pt-12 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-md text-body text-fg-3">Выберите удобный день и время онлайн или напишите мне в Telegram.</p>
+        <p className="max-w-md text-body text-fg-3">Выберите услугу, удобный день и время — заявка сразу придёт мастеру.</p>
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
           <BookLink size="lg">{`Записаться к ${site.barber.nameDative}`}</BookLink>
-          <TelegramLink size="lg" />
         </div>
       </div>
     </Band>

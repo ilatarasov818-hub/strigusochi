@@ -9,7 +9,7 @@ export function Works() {
     <Band tone="light" id="works">
       <div className="pb-12 md:pb-16">
         <Heading tone="light" eyebrow="Портфолио" title="Работы" />
-        <p className="max-w-lg pt-5 text-lead text-on-cream-2">Кадры из роликов в моём Telegram-канале — стрижки клиентов сразу после визита.</p>
+        <p className="max-w-lg pt-5 text-lead text-on-cream-2">Кадры из моих роликов — стрижки клиентов сразу после визита.</p>
       </div>
       <Gallery photos={site.works} />
     </Band>
