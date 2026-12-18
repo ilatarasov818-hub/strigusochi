@@ -47,6 +47,8 @@ export type Booking = {
   /** Secret for the client's own link (/my/<token>). Missing on bookings made before it existed. */
   token?: string
   cancelledBy?: 'client' | 'master'
+  /** The barbershop's YCLIENTS record behind this booking (when the schedule comes from YCLIENTS). */
+  yclients?: { id: number; hash: string }
 }
 
 export type BookingInput = {

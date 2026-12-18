@@ -3,11 +3,13 @@ import { BIZ } from '../../src/lib/test-fixtures'
 import { testD1 } from '../test/d1'
 import { createApp } from './app'
 import type { Notifier } from './notifier'
+import { createYclients, type Yclients } from './yclients'
+import { fakeYclients, times, YCL_CONFIG } from '../test/yclients'
 
 // Sunday 2026-10-25, 12:00 Moscow.
 const clock = () => new Date('2026-10-25T09:00:00Z')
 
-function setup(opts: { fixedChatId?: string; adminPassword?: string } = {}) {
+function setup(opts: { fixedChatId?: string; adminPassword?: string; yclients?: Yclients } = {}) {
   const sent: { chat: string; text: string }[] = []
   const notifier: Notifier = {
     configured: true,
@@ -272,5 +274,120 @@ describe('booking API on D1', () => {
     expect(await allow('https://ilatarasov818-hub.github.io')).toBe('https://ilatarasov818-hub.github.io')
     expect(await allow('http://localhost:5173')).toBe('http://localhost:5173')
     expect(await allow('https://evil.example')).toBeNull()
+  })
+
+  describe('one schedule with YCLIENTS', () => {
+    const DATE = '2026-10-26'
+    const created = { status: 201, json: { success: true, data: [{ id: 1, record_id: 9001, record_hash: 'h1' }], meta: [] } }
+    const ok = { status: 201, json: { success: true, data: null, meta: { message: 'Created' } } }
+    const busy = { status: 422, json: { success: false, data: null, meta: { message: 'Услуга недоступна в выбранное время.' } } }
+
+    function withYclients(routes: Parameters<typeof fakeYclients>[0] = {}) {
+      const api = fakeYclients({
+        'GET /book_dates/100?staff_id=7&service_ids%5B%5D=555': () => ({
+          json: { success: true, data: { booking_dates: [DATE, '2026-10-28', '2026-12-01'] } },
+        }),
+        [`GET /book_times/100/7/${DATE}?`]: () => times(DATE, '10:00', '13:30'),
+        'GET /book_times/100/7/2026-10-28?': () => times('2026-10-28', '11:00'),
+        'POST /book_check/100': () => ok,
+        'POST /book_record/100': () => created,
+        'DELETE /user/records/': () => ({ json: { success: true } }),
+        ...routes,
+      })
+      const s = setup({ yclients: createYclients({ token: 'tok', config: YCL_CONFIG, fetch: api.fetch }) })
+      return { ...s, api, made: () => api.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.url}`) }
+    }
+
+    it('slots from book_times: free times per day come from YCLIENTS; services without a pair are hidden', async () => {
+      const y = withYclients()
+      const biz = await (await y.app.request('/api/business')).json()
+      expect(biz.schedule).toBe('yclients')
+      expect(biz.business.services.map((s: { id: string }) => s.id)).toEqual(['long'])
+      const { days } = await (await y.app.request('/api/availability?service=long')).json()
+      expect(days).toHaveLength(7)
+      expect(days.map((d: { slots: number[] }) => d.slots)).toEqual([[], [600, 810], [], [660], [], [], []])
+      expect((await y.app.request('/api/availability?service=short')).status).toBe(404)
+    })
+
+    it('create calls book_check then book_record with the right body, saves the record and notifies', async () => {
+      const y = withYclients()
+      await y.app.request('/api/admin/notify/link', post({}, auth))
+      // A stale local booking on the same time (YCLIENTS says it is free, so it was cancelled there).
+      y.db.raw.run(`INSERT INTO bookings (id, token, service_id, service_name, price, date, start, duration, name, phone, status, created_at)
+        VALUES ('old', 'old-token-000000000', 'long', 'x', 1, '${DATE}', 600, 60, 'x', '+79000000000', 'active', 'now')`)
+
+      const res = await y.app.request('/api/bookings', post(body))
+      expect(res.status).toBe(201)
+      const { booking } = await res.json()
+      expect(booking).toMatchObject({ date: DATE, start: 600, duration: 60, yclients: { id: 9001, hash: 'h1' } })
+      expect(y.made()).toEqual(['POST /book_check/100', 'POST /book_record/100'])
+      const appointments = [{ id: 1, services: [555], staff_id: 7, datetime: `${DATE}T10:00:00+03:00` }]
+      const [check, record] = y.api.calls.filter((c) => c.method === 'POST')
+      expect(check.body).toEqual({ appointments })
+      expect(record.body).toEqual({ phone: '79123456789', fullname: 'Иван', email: '', comment: 'Запись с сайта: <b>hi</b>', appointments })
+      expect(y.last()).toContain('Новая запись')
+      expect(y.db.raw.exec(`SELECT id, status FROM bookings ORDER BY id = 'old' DESC`)[0].values).toEqual([['old', 'cancelled'], [booking.id, 'active']])
+
+      // The client cancels by their own link: the YCLIENTS record goes too.
+      const cancel = await y.app.request(`/api/my/${booking.token}/cancel`, post({}))
+      expect((await cancel.json()).state).toBe('cancelled')
+      expect(y.made().at(-1)).toBe('DELETE /user/records/9001/h1')
+      expect(y.last()).toContain('Клиент отменил')
+      expect(y.last()).not.toContain('вручную')
+    })
+
+    it('reschedule makes the new YCLIENTS record, then deletes the old one', async () => {
+      const y = withYclients({
+        'POST /book_record/100': (c) => ({
+          status: 201,
+          json: { success: true, data: [{ id: 1, record_id: c.body.appointments[0].datetime.includes('10-28') ? 9002 : 9001, record_hash: 'h' }] },
+        }),
+      })
+      const { booking } = await (await y.app.request('/api/bookings', post(body))).json()
+      const moved = await y.app.request(`/api/my/${booking.token}/reschedule`, post({ date: '2026-10-28', start: 660 }))
+      expect(moved.status).toBe(200)
+      expect((await moved.json()).booking).toMatchObject({ date: '2026-10-28', start: 660, yclients: { id: 9002 } })
+      expect(y.made().slice(-3)).toEqual(['POST /book_check/100', 'POST /book_record/100', 'DELETE /user/records/9001/h'])
+    })
+
+    it('rejection path: a taken time is refused with slot_taken and fresh slots, nothing is created', async () => {
+      const y = withYclients({ 'POST /book_check/100': () => busy })
+      const res = await y.app.request('/api/bookings', post(body))
+      expect(res.status).toBe(409)
+      expect(await res.json()).toEqual({ error: 'slot_taken' })
+      expect(y.made()).toEqual(['POST /book_check/100'])
+      // A time YCLIENTS no longer lists is refused without asking further.
+      expect((await y.app.request('/api/bookings', post({ ...body, start: 630 }))).status).toBe(409)
+      expect(y.made()).toEqual(['POST /book_check/100'])
+      expect(y.db.raw.exec('SELECT count(*) FROM bookings')[0].values[0][0]).toBe(0)
+
+      // Taken at the last moment (book_record says 433).
+      const late = withYclients({
+        'POST /book_record/100': () => ({ status: 422, json: { success: false, meta: { message: 'x' }, errors: { code: 433 } } }),
+      })
+      expect((await late.app.request('/api/bookings', post(body))).status).toBe(409)
+    })
+
+    it('unreachable fallback: no answer from YCLIENTS → schedule_unavailable, the master hears about the client', async () => {
+      const down = () => Promise.reject(new TypeError('network down'))
+      const y = withYclients({ 'GET /book_dates': down, 'GET /book_times': down })
+      await y.app.request('/api/admin/notify/link', post({}, auth))
+      const avail = await y.app.request('/api/availability?service=long')
+      expect(avail.status).toBe(503)
+      expect(await avail.json()).toEqual({ error: 'schedule_unavailable' })
+      const res = await y.app.request('/api/bookings', post(body))
+      expect(res.status).toBe(503)
+      expect(y.last()).toContain('не смог записаться')
+      expect(y.last()).toContain('+7 (912) 345-67-89')
+      expect(y.db.raw.exec('SELECT count(*) FROM bookings')[0].values[0][0]).toBe(0)
+    })
+
+    it('a cancel YCLIENTS did not confirm is flagged to the master', async () => {
+      const y = withYclients({ 'DELETE /user/records/': () => ({ status: 404, json: { success: false } }) })
+      await y.app.request('/api/admin/notify/link', post({}, auth))
+      const { booking } = await (await y.app.request('/api/bookings', post(body))).json()
+      await y.app.request(`/api/admin/bookings/${booking.id}/cancel`, post({}, auth))
+      expect(y.last()).toContain('удалите её там вручную')
+    })
   })
 })

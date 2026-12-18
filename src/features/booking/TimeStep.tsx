@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
-import { errorText } from '../../data/api'
+import { errorText, isUnavailable } from '../../data/api'
+import { site } from '../../site.config'
+import { LinkButton } from '../../ui/Button'
 import { useResource } from '../../data/hooks'
 import { dayNumber, dayShort, formatDateLong, relativeDay } from '../../lib/format'
 import { groupSlots } from '../../lib/slots'
@@ -38,6 +40,22 @@ export function TimeStep({
   }, [selected, date, onDate])
 
   if (avail.loading && !avail.data) return <Loading label="Ищем свободное время…" />
+  if (avail.error && isUnavailable(avail.error)) {
+    // The schedule (the barbershop's YCLIENTS) does not answer: the phone always works.
+    return (
+      <section className="flex flex-col items-center gap-4">
+        <EmptyState icon="calendar" title="Расписание сейчас не открывается">
+          Позвоните мастеру — подберём удобное время.
+        </EmptyState>
+        <LinkButton href={`tel:${site.contacts.phone.replace(/[^+\d]/g, '')}`} size="lg" block icon="phone">
+          Позвонить {site.contacts.phone}
+        </LinkButton>
+        <button type="button" onClick={avail.refresh} className="py-2 text-body font-semibold text-gold transition hover:text-gold-soft">
+          Попробовать ещё раз
+        </button>
+      </section>
+    )
+  }
   if (avail.error) return <ErrorText onRetry={avail.refresh}>{errorText(avail.error)}</ErrorText>
   if (!selected) {
     return (
