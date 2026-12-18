@@ -2,6 +2,7 @@ import type { ClientView } from '../lib/manage'
 import type { PublicReview, Review, ReviewInput, ReviewSummary } from '../lib/review'
 import type { Settings } from '../lib/settings'
 import type { Booking, BookingInput, Business, DaySlots, Now } from '../lib/types'
+import { site } from '../site.config'
 
 /** Booking API (Cloudflare Worker). Empty = online booking is not set up for this build. */
 const BASE = String(import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '')
@@ -33,10 +34,13 @@ async function request<T>(path: string, init: RequestInit & { password?: string 
   return body as T
 }
 
+/** Where free times come from: the site's own schedule or the barbershop's YCLIENTS. */
+export type ScheduleSource = 'own' | 'yclients'
+
 export type NotifyStatus = { configured: boolean; linked: boolean; fixed: boolean }
 
 export const api = {
-  business: () => request<{ business: Business; today: string }>('/api/business'),
+  business: () => request<{ business: Business; today: string; schedule?: ScheduleSource }>('/api/business'),
   availability: (serviceId: string) =>
     request<{ days: DaySlots[] }>(`/api/availability?service=${encodeURIComponent(serviceId)}`),
   book: (input: BookingInput) =>
@@ -58,7 +62,7 @@ export const api = {
   adminBookings: (password: string) => request<{ bookings: Booking[]; now: Now }>('/api/admin/bookings', { password }),
   cancel: (password: string, id: string) =>
     request<{ booking: Booking }>(`/api/admin/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST', password }),
-  settings: (password: string) => request<{ settings: Settings }>('/api/admin/settings', { password }),
+  settings: (password: string) => request<{ settings: Settings; schedule?: ScheduleSource }>('/api/admin/settings', { password }),
   saveSettings: (password: string, settings: unknown) =>
     request<{ settings: Settings }>('/api/admin/settings', { method: 'PUT', password, body: JSON.stringify(settings) }),
   adminReviews: (password: string) => request<{ reviews: Review[] }>('/api/admin/reviews', { password }),
@@ -90,6 +94,10 @@ export function errorText(err: unknown): string {
       return 'Онлайн-запись пока не работает.'
     case 'slot_taken':
       return 'Это время только что заняли. Выберите другое.'
+    case 'schedule_unavailable':
+      return `Расписание сейчас не открывается. Позвоните мастеру: ${site.contacts.phone}`
+    case 'booking_refused':
+      return `Не получилось записаться онлайн. Позвоните мастеру: ${site.contacts.phone}`
     case 'too_late':
       return 'Изменить запись уже нельзя: до визита осталось мало времени. Свяжитесь с мастером напрямую.'
     case 'not_found':

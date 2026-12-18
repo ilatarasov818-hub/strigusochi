@@ -26,6 +26,8 @@ type Row = {
   status: Booking['status']
   cancelled_by: Booking['cancelledBy'] | null
   created_at: string
+  yclients_id: number | null
+  yclients_hash: string | null
 }
 
 function toBooking(r: Row): Booking {
@@ -45,6 +47,7 @@ function toBooking(r: Row): Booking {
     createdAt: r.created_at,
   }
   if (r.cancelled_by) b.cancelledBy = r.cancelled_by
+  if (r.yclients_id) b.yclients = { id: Number(r.yclients_id), hash: r.yclients_hash ?? '' }
   return b
 }
 
@@ -92,13 +95,13 @@ export class Store {
     try {
       const { meta } = await this.db
         .prepare(
-          `INSERT INTO bookings (id, token, service_id, service_name, price, date, start, duration, name, phone, comment, status, created_at)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?
+          `INSERT INTO bookings (id, token, service_id, service_name, price, date, start, duration, name, phone, comment, status, created_at, yclients_id, yclients_hash)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?
            WHERE NOT EXISTS (${OVERLAP})`,
         )
         .bind(
           b.id, b.token, b.serviceId, b.serviceName, b.price, b.date, b.start, b.duration, b.name, b.phone, b.comment,
-          b.createdAt, b.date, b.start + b.duration, b.start, b.id,
+          b.createdAt, b.yclients?.id ?? null, b.yclients?.hash ?? null, b.date, b.start + b.duration, b.start, b.id,
         )
         .run()
       return meta.changes === 1
@@ -120,6 +123,30 @@ export class Store {
       if (isUnique(err)) return null
       throw err
     }
+  }
+
+  /**
+   * YCLIENTS mode: YCLIENTS just gave this time to a booking, so any active booking here that overlaps it is stale
+   * (cancelled or moved in the barbershop's schedule). Marks those cancelled; returns how many.
+   */
+  async releaseOverlaps(date: string, start: number, end: number, exceptId = ''): Promise<number> {
+    const { meta } = await this.db
+      .prepare(
+        `UPDATE bookings SET status = 'cancelled', cancelled_by = 'master'
+         WHERE status = 'active' AND date = ? AND start < ? AND start + duration > ? AND id <> ?`,
+      )
+      .bind(date, end, start, exceptId)
+      .run()
+    return meta.changes
+  }
+
+  /** YCLIENTS mode: the booking moved to a new YCLIENTS record (overlaps already released). */
+  async relocate(id: string, date: string, start: number, duration: number, yclients: { id: number; hash: string }) {
+    await this.db
+      .prepare(`UPDATE bookings SET date = ?, start = ?, duration = ?, yclients_id = ?, yclients_hash = ? WHERE id = ? AND status = 'active'`)
+      .bind(date, start, duration, yclients.id, yclients.hash, id)
+      .run()
+    return this.byId(id)
   }
 
   async cancelBooking(id: string, by: 'client' | 'master'): Promise<Booking | null> {

@@ -7,10 +7,11 @@ import { prettyPhone } from '../../src/lib/phone'
 import { parseSettings, pickSettings } from '../../src/lib/settings'
 import { availability, freeSlots } from '../../src/lib/slots'
 import { addDays, isDate, nowIn } from '../../src/lib/time'
-import type { Booking, Business } from '../../src/lib/types'
+import type { Booking, BookingInput, Business, DaySlots, Now } from '../../src/lib/types'
 import { parseBookingInput } from '../../src/lib/validate'
 import type { Notifier } from './notifier'
 import { Store, type D1Like } from './store'
+import { YclientsError, type Yclients } from './yclients'
 
 export type Deps = {
   db: D1Like
@@ -23,6 +24,8 @@ export type Deps = {
   /** Origins allowed to call the API from a browser. */
   origins?: string[]
   clock?: () => Date
+  /** Set = one schedule with the barbershop: free times come from YCLIENTS and bookings are created there. */
+  yclients?: Yclients
 }
 
 export const SITE_ORIGINS = ['https://ilatarasov818-hub.github.io']
@@ -97,6 +100,7 @@ export function createApp({
   fixedChatId,
   origins = SITE_ORIGINS,
   clock = () => new Date(),
+  yclients,
 }: Deps) {
   const store = new Store(db)
   const app = new Hono()
@@ -122,18 +126,69 @@ export function createApp({
       chatId().then((id) => (id ? notifier.send(id, text) : false)),
     )
 
+  // --- One schedule with the barbershop (YCLIENTS) ---
+
+  const ycId = (serviceId: string) => yclients?.config.services[serviceId]
+  /** With YCLIENTS only services that have a pair there can be booked online. */
+  const bookable = (b: Business): Business => (yclients ? { ...b, services: b.services.filter((s) => ycId(s.id)) } : b)
+
+  /** Free times from YCLIENTS for every day of the booking horizon. */
+  async function yclientsDays(b: Business, serviceId: string, now: Now): Promise<DaySlots[]> {
+    const id = ycId(serviceId)
+    const dates = Array.from({ length: b.horizonDays }, (_, i) => addDays(now.date, i))
+    if (!yclients || !id) return dates.map((date) => ({ date, slots: [] }))
+    const open = new Set(await yclients.dates(id))
+    return Promise.all(
+      dates.map(async (date) => ({ date, slots: open.has(date) ? (await yclients.times(id, date)).map((t) => t.start) : [] })),
+    )
+  }
+
+  /** The YCLIENTS record for a new or moved booking: the time must still be free there. */
+  async function yclientsRecord(serviceId: number, date: string, start: number, who: { name: string; phone: string; comment: string }) {
+    const slot = (await yclients!.times(serviceId, date, true)).find((t) => t.start === start)
+    if (!slot) throw new YclientsError('taken', `YCLIENTS: ${date} ${start} is not free`)
+    await yclients!.check(serviceId, slot.datetime)
+    const comment = who.comment ? `Запись с сайта: ${who.comment}` : 'Запись с сайта'
+    const rec = await yclients!.record({ serviceId, datetime: slot.datetime, phone: who.phone, name: who.name, comment })
+    yclients!.forget()
+    return { rec, length: slot.length }
+  }
+
+  /** Deletes the booking's YCLIENTS record; a warning line for the master when that did not work. */
+  async function yclientsCancel(bk: Booking, what = 'Запись'): Promise<string | undefined> {
+    if (!yclients || !bk.yclients) return undefined
+    const ok = await yclients.cancel(bk.yclients)
+    yclients.forget()
+    return ok ? undefined : `⚠️ ${what} в YCLIENTS не удалилась — удалите её там вручную.`
+  }
+
+  const yclientsFailed = (c: Context, err: unknown) => {
+    if (!(err instanceof YclientsError)) throw err
+    console.error(err.message)
+    if (err.kind === 'taken') return c.json({ error: 'slot_taken' }, 409)
+    if (err.kind === 'refused') return c.json({ error: 'booking_refused' }, 422)
+    return c.json({ error: 'schedule_unavailable' }, 503)
+  }
+
   app.get('/', (c) => c.text('Онлайн-запись: API работает.'))
 
   app.get('/api/business', async (c) => {
     const b = await biz()
-    return c.json({ business: b, today: nowOf(b).date })
+    return c.json({ business: bookable(b), today: nowOf(b).date, schedule: yclients ? 'yclients' : 'own' })
   })
 
   app.get('/api/availability', async (c) => {
-    const b = await biz()
+    const b = bookable(await biz())
     const svc = b.services.find((s) => s.id === (c.req.query('service') ?? ''))
     if (!svc) return c.json({ error: 'unknown_service' }, 404)
     const now = nowOf(b)
+    if (yclients) {
+      try {
+        return c.json({ days: await yclientsDays(b, svc.id, now) })
+      } catch (err) {
+        return yclientsFailed(c, err)
+      }
+    }
     return c.json({ days: availability(b, svc.duration, await store.bookings(now.date), now) })
   })
 
@@ -144,10 +199,11 @@ export function createApp({
     const parsed = parseBookingInput(body)
     if (!parsed.ok) return c.json({ error: parsed.message, fields: parsed.errors }, 400)
     const { input } = parsed
-    const b = await biz()
+    const b = bookable(await biz())
     const svc = b.services.find((s) => s.id === input.serviceId)
     if (!svc) return c.json({ error: 'unknown_service' }, 404)
     const now = nowOf(b)
+    if (yclients) return bookInYclients(c, b, svc, input)
     if (!freeSlots(b, input.date, svc.duration, await store.bookings(now.date), now).includes(input.start)) {
       return c.json({ error: 'slot_taken' }, 409)
     }
@@ -171,6 +227,49 @@ export function createApp({
     await notify(c, bookingMessage('🆕 Новая запись', booking, b.currency))
     return c.json({ booking }, 201)
   })
+
+  async function bookInYclients(c: Context, b: Business, svc: Business['services'][number], input: BookingInput) {
+    let made: Awaited<ReturnType<typeof yclientsRecord>>
+    try {
+      made = await yclientsRecord(ycId(svc.id)!, input.date, input.start, { name: input.name, phone: input.phone, comment: input.comment ?? '' })
+    } catch (err) {
+      if (err instanceof YclientsError && err.kind !== 'taken') {
+        // The client gets the phone fallback; the master still learns who wanted which time.
+        const why = err.kind === 'refused' ? 'YCLIENTS отказал' : 'YCLIENTS не ответил'
+        const lost = [
+          `<b>⚠️ Клиент не смог записаться онлайн</b> (${why})`,
+          `${escapeHtml(svc.name)}, ${formatDateLong(input.date)}, ${formatRange(input.start, svc.duration)}`,
+          `${escapeHtml(input.name)}, ${prettyPhone(input.phone)}`,
+        ].join('\n')
+        await notify(c, lost)
+      }
+      return yclientsFailed(c, err)
+    }
+    const booking: Booking = {
+      id: crypto.randomUUID(),
+      serviceId: svc.id,
+      serviceName: svc.name,
+      price: svc.price,
+      date: input.date,
+      start: input.start,
+      duration: made.length || svc.duration,
+      name: input.name,
+      phone: input.phone,
+      comment: input.comment ?? '',
+      status: 'active',
+      createdAt: clock().toISOString(),
+      token: randomToken(),
+      yclients: made.rec,
+    }
+    // YCLIENTS just gave this time away, so anything overlapping it here is out of date.
+    await store.releaseOverlaps(booking.date, booking.start, booking.start + booking.duration)
+    if (!(await store.addBooking(booking))) {
+      await yclientsCancel(booking)
+      return c.json({ error: 'slot_taken' }, 409)
+    }
+    await notify(c, bookingMessage('🆕 Новая запись', booking, b.currency, 'Уже в расписании YCLIENTS.'))
+    return c.json({ booking }, 201)
+  }
 
   app.get('/api/reviews', async (c) => {
     const [reviews, { count, sum }] = await Promise.all([store.reviews('published', 100), store.reviewStats()])
@@ -209,6 +308,13 @@ export function createApp({
     if (!bk) return c.json({ error: 'not_found' }, 404)
     const b = await biz()
     const now = nowOf(b)
+    if (yclients) {
+      try {
+        return c.json({ days: await yclientsDays(b, bk.serviceId, now) })
+      } catch (err) {
+        return yclientsFailed(c, err)
+      }
+    }
     const others = (await store.bookings(now.date)).filter((o) => o.id !== bk.id)
     return c.json({ days: availability(b, bk.duration, others, now) })
   })
@@ -219,7 +325,8 @@ export function createApp({
     const b = await biz()
     if (clientState(bk, b, nowOf(b)) !== 'active') return c.json({ error: 'too_late' }, 409)
     const booking = (await store.cancelBooking(bk.id, 'client'))!
-    await notify(c, bookingMessage('❌ Клиент отменил запись', booking, b.currency))
+    const warning = await yclientsCancel(bk)
+    await notify(c, bookingMessage('❌ Клиент отменил запись', booking, b.currency, warning))
     return c.json({ booking, state: clientState(booking, b, nowOf(b)) })
   })
 
@@ -233,11 +340,28 @@ export function createApp({
     const date = typeof body?.date === 'string' ? body.date : ''
     const start = body?.start
     if (!isDate(date) || !Number.isInteger(start)) return c.json({ error: 'bad_slot' }, 400)
+    const was = `Было: ${formatDateLong(bk.date)}, ${formatRange(bk.start, bk.duration)}`
+    if (yclients) {
+      const id = ycId(bk.serviceId)
+      if (!id) return c.json({ error: 'slot_taken' }, 409)
+      let made: Awaited<ReturnType<typeof yclientsRecord>>
+      try {
+        made = await yclientsRecord(id, date, start, bk)
+      } catch (err) {
+        return yclientsFailed(c, err)
+      }
+      // The new record is in place; now drop the old one.
+      const warning = await yclientsCancel(bk, 'Старая запись')
+      const length = made.length || bk.duration
+      await store.releaseOverlaps(date, start, start + length, bk.id)
+      const booking = (await store.relocate(bk.id, date, start, length, made.rec))!
+      await notify(c, bookingMessage('🔁 Клиент перенёс запись', booking, b.currency, [was, warning].filter(Boolean).join('\n')))
+      return c.json({ booking, state: clientState(booking, b, now) })
+    }
     const others = (await store.bookings(now.date)).filter((o) => o.id !== bk.id)
     if (!freeSlots(b, date, bk.duration, others, now).includes(start)) return c.json({ error: 'slot_taken' }, 409)
     const booking = await store.moveBooking(bk, date, start)
     if (!booking) return c.json({ error: 'slot_taken' }, 409)
-    const was = `Было: ${formatDateLong(bk.date)}, ${formatRange(bk.start, bk.duration)}`
     await notify(c, bookingMessage('🔁 Клиент перенёс запись', booking, b.currency, was))
     return c.json({ booking, state: clientState(booking, b, now) })
   })
@@ -260,7 +384,10 @@ export function createApp({
     const found = await store.byId(c.req.param('id'))
     if (!found) return c.json({ error: 'not_found' }, 404)
     const booking = (await store.cancelBooking(found.id, 'master'))!
-    if (found.status === 'active') await notify(c, bookingMessage('❌ Запись отменена', booking, (await biz()).currency))
+    if (found.status === 'active') {
+      const warning = await yclientsCancel(found)
+      await notify(c, bookingMessage('❌ Запись отменена', booking, (await biz()).currency, warning))
+    }
     return c.json({ booking })
   })
 
@@ -296,7 +423,7 @@ export function createApp({
     return c.json({ ok })
   })
 
-  admin.get('/settings', async (c) => c.json({ settings: pickSettings(await biz()) }))
+  admin.get('/settings', async (c) => c.json({ settings: pickSettings(await biz()), schedule: yclients ? 'yclients' : 'own' }))
 
   admin.put('/settings', async (c) => {
     const parsed = parseSettings(await c.req.json().catch(() => null), () => randomToken(6))

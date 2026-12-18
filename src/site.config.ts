@@ -35,6 +35,12 @@ export type SiteConfig = {
   works: BeforeAfter[]
   currency: string
   services: Service[]
+  /**
+   * Общее расписание с барбершопом в YCLIENTS: свободное время на странице записи берётся оттуда,
+   * а запись с сайта создаётся там же. Работает, когда на GitHub задан секрет YCLIENTS_PARTNER_TOKEN.
+   * `services`: id услуги сайта → id той же услуги в YCLIENTS. Услуги без пары онлайн не записываются (только по телефону).
+   */
+  yclients: { companyId: number; staffId: number; services: Record<string, number> }
 }
 
 const brand = 'стригувсочи'
@@ -105,4 +111,22 @@ export const site: SiteConfig = {
     { id: 'scalp-care', name: 'Уход для головы', description: 'Уход за кожей головы и волосами', duration: 30, price: 1500 },
     { id: 'wax', name: 'Горячий воск', description: 'Уши, нос, брови', duration: 15, price: 500 },
   ],
+  yclients: {
+    companyId: 1199988,
+    staffId: 6023823,
+    services: {
+      haircut: 18481041, // Мужская стрижка
+      combo: 26630886, // Стрижка + Борода
+      'father-son': 19396784, // Стрижка отец и сын
+      face: 19480729, // Стрижка + уход для лица
+      beard: 18544131, // Моделирование бороды
+      shave: 18544574, // Королевское бритье
+      'head-shave': 19699265, // Бритье головы
+      perm: 30578403, // Биозавивка волос
+      grey: 18544618, // Камуфляж седины (1 зона)
+      'face-care': 19480691, // Уход для лица (косметика Nishman)
+      wax: 18544607, // Горячий воск
+      // Нет пары в YCLIENTS: long, women-short, scalp-care.
+    },
+  },
 }

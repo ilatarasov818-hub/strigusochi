@@ -101,8 +101,9 @@ jobs:
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YCLIENTS_PARTNER_TOKEN: ${{ secrets.YCLIENTS_PARTNER_TOKEN }}
         run: |
-          for NAME in ADMIN_PASSWORD TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
+          for NAME in ADMIN_PASSWORD TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID YCLIENTS_PARTNER_TOKEN; do
             if [ -n "${!NAME}" ]; then
               printf '%s' "${!NAME}" | npx wrangler secret put "$NAME" -c "$CONFIG"
             else

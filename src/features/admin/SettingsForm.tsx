@@ -37,6 +37,15 @@ export function SettingsForm({ password, today, onSaved }: { password: string; t
 
   return (
     <div className="flex flex-col gap-6 pb-24">
+      {s.res.data?.schedule === 'yclients' && (
+        <Card>
+          <p className="text-body text-fg-2">
+            Свободное время для записи берётся из расписания барбершопа в YCLIENTS, и записи с сайта попадают туда же.
+            Часы работы, перерывы и выходные меняйте в YCLIENTS — здесь они не влияют на запись. Цены и описания услуг
+            здесь по-прежнему показываются клиентам.
+          </p>
+        </Card>
+      )}
       <section>
         <SectionTitle>Профиль</SectionTitle>
         <Card>
