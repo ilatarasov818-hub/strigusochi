@@ -6,7 +6,7 @@ import { parseReviewInput, type PublicReview, type Review } from '../../src/lib/
 import { prettyPhone } from '../../src/lib/phone'
 import { parseSettings, pickSettings } from '../../src/lib/settings'
 import { availability, freeSlots } from '../../src/lib/slots'
-import { addDays, isDate, nowIn } from '../../src/lib/time'
+import { addDays, daysBetween, isDate, nowIn } from '../../src/lib/time'
 import type { Booking, BookingInput, Business, DaySlots, Now } from '../../src/lib/types'
 import { parseBookingInput } from '../../src/lib/validate'
 import type { Notifier } from './notifier'
@@ -132,12 +132,15 @@ export function createApp({
   /** With YCLIENTS only services that have a pair there can be booked online. */
   const bookable = (b: Business): Business => (yclients ? { ...b, services: b.services.filter((s) => ycId(s.id)) } : b)
 
-  /** Free times from YCLIENTS for every day of the booking horizon. */
+  /** Free times from YCLIENTS, as far ahead as the barbershop opens booking there. */
   async function yclientsDays(b: Business, serviceId: string, now: Now): Promise<DaySlots[]> {
     const id = ycId(serviceId)
-    const dates = Array.from({ length: b.horizonDays }, (_, i) => addDays(now.date, i))
-    if (!yclients || !id) return dates.map((date) => ({ date, slots: [] }))
-    const open = new Set(await yclients.dates(id))
+    const ahead = (days: number) => Array.from({ length: days }, (_, i) => addDays(now.date, i))
+    if (!yclients || !id) return ahead(b.horizonDays).map((date) => ({ date, slots: [] }))
+    const open = new Set((await yclients.dates(id)).filter((d) => d >= now.date))
+    const last = [...open].sort().at(-1)
+    const dates = last ? ahead(daysBetween(now.date, last) + 1) : []
+    // Closed days cost no request: Workers allow only 50 subrequests per call.
     return Promise.all(
       dates.map(async (date) => ({ date, slots: open.has(date) ? (await yclients.times(id, date)).map((t) => t.start) : [] })),
     )

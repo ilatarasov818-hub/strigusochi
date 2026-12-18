@@ -285,10 +285,11 @@ describe('booking API on D1', () => {
     function withYclients(routes: Parameters<typeof fakeYclients>[0] = {}) {
       const api = fakeYclients({
         'GET /book_dates/100?staff_id=7&service_ids%5B%5D=555': () => ({
-          json: { success: true, data: { booking_dates: [DATE, '2026-10-28', '2026-12-01'] } },
+          json: { success: true, data: { booking_dates: ['2026-10-01', DATE, '2026-10-28', '2026-11-02'] } },
         }),
         [`GET /book_times/100/7/${DATE}?`]: () => times(DATE, '10:00', '13:30'),
         'GET /book_times/100/7/2026-10-28?': () => times('2026-10-28', '11:00'),
+        'GET /book_times/100/7/2026-11-02?': () => times('2026-11-02', '12:00'),
         'POST /book_check/100': () => ok,
         'POST /book_record/100': () => created,
         'DELETE /user/records/': () => ({ json: { success: true } }),
@@ -298,14 +299,16 @@ describe('booking API on D1', () => {
       return { ...s, api, made: () => api.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.url}`) }
     }
 
-    it('slots from book_times: free times per day come from YCLIENTS; services without a pair are hidden', async () => {
+    it('slots from book_times: free times per day come from YCLIENTS, as far ahead as its booking dates; services without a pair are hidden', async () => {
       const y = withYclients()
       const biz = await (await y.app.request('/api/business')).json()
       expect(biz.schedule).toBe('yclients')
       expect(biz.business.services.map((s: { id: string }) => s.id)).toEqual(['long'])
       const { days } = await (await y.app.request('/api/availability?service=long')).json()
-      expect(days).toHaveLength(7)
-      expect(days.map((d: { slots: number[] }) => d.slots)).toEqual([[], [600, 810], [], [660], [], [], []])
+      // Today 10-25 through the last YCLIENTS date 11-02, past dates ignored; horizonDays (7) does not cut it.
+      expect(days).toHaveLength(9)
+      expect(days.map((d: { slots: number[] }) => d.slots)).toEqual([[], [600, 810], [], [660], [], [], [], [], [720]])
+      expect(y.api.calls.filter((c) => c.url.includes('/book_times/'))).toHaveLength(3)
       expect((await y.app.request('/api/availability?service=short')).status).toBe(404)
     })
 
