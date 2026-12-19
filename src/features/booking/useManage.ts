@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError, errorText } from '../../data/api'
+import { api, errorText, isSlotProblem } from '../../data/api'
 import { useResource } from '../../data/hooks'
 import type { ClientView } from '../../lib/manage'
 import { goBack, onPop, pushState } from '../../platform/web/history'
@@ -46,7 +46,7 @@ export function useManage(token: string) {
       setNotice(done)
       return true
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'slot_taken') {
+      if (isSlotProblem(err)) {
         setPending(null)
         setSlotNotice(errorText(err))
         setAvailVersion((v) => v + 1)

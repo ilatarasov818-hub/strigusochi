@@ -6,23 +6,25 @@ describe('YCLIENTS client', () => {
   it('reads dates and free times with the partner token, and caches them briefly', async () => {
     let now = 0
     const api = fakeYclients({
-      'GET /book_dates/100?staff_id=7&service_ids%5B%5D=555': () => ({ json: { success: true, data: { booking_dates: ['2026-10-26'] } } }),
-      'GET /book_times/100/7/2026-10-26?service_ids%5B%5D=555': () => times('2026-10-26', '10:00', '13:30'),
+      'GET /book_dates/100?staff_id=7': () => ({ json: { success: true, data: { booking_dates: ['2026-10-26'] } } }),
+      'GET /book_times/100/7/2026-10-26': () => times('2026-10-26', '10:00', '13:30'),
     })
     const y = createYclients({ token: 'tok', config: YCL_CONFIG, fetch: api.fetch, clock: () => now })
-    expect(await y.dates(555)).toEqual(['2026-10-26'])
-    expect(await y.times(555, '2026-10-26')).toEqual([
-      { start: 600, length: 60, datetime: '2026-10-26T10:00:00+03:00' },
-      { start: 810, length: 60, datetime: '2026-10-26T13:30:00+03:00' },
+    expect(await y.dates()).toEqual(['2026-10-26'])
+    expect(await y.times('2026-10-26')).toEqual([
+      { start: 600, datetime: '2026-10-26T10:00:00+03:00' },
+      { start: 810, datetime: '2026-10-26T13:30:00+03:00' },
     ])
+    // No service filter: the same free times for every service, like the YCLIENTS widget before a service is picked.
+    expect(api.calls.map((c) => c.url)).toEqual(['/book_dates/100?staff_id=7', '/book_times/100/7/2026-10-26'])
     expect(api.calls[0].headers).toMatchObject({ authorization: 'Bearer tok', accept: 'application/vnd.yclients.v2+json' })
 
-    await y.times(555, '2026-10-26')
+    await y.times('2026-10-26')
     expect(api.calls).toHaveLength(2)
-    await y.times(555, '2026-10-26', true)
+    await y.times('2026-10-26', true)
     expect(api.calls).toHaveLength(3)
     now = 60_000
-    await y.dates(555)
+    await y.dates()
     expect(api.calls).toHaveLength(4)
   })
 
@@ -54,8 +56,8 @@ describe('YCLIENTS client', () => {
     expect(await kind(make({ 'POST /book_record': () => ({ status: 422, json: { success: false, meta: { message: 'x' }, errors: { code: 433 } } }) }).record(rec))).toBe('taken')
     expect(await kind(make({ 'POST /book_record': () => ({ status: 422, json: { success: false, meta: { message: 'Неверный телефон' } } }) }).record(rec))).toBe('refused')
     expect(await kind(make({ 'POST /book_check': () => ({ status: 401, json: { success: false } }) }).check(555, 'x'))).toBe('unavailable')
-    expect(await kind(make({ 'GET /book_dates': () => ({ status: 502, json: null }) }).dates(555))).toBe('unavailable')
-    expect(await kind(make({ 'GET /book_dates': () => Promise.reject(new TypeError('network down')) }).dates(555))).toBe('unavailable')
+    expect(await kind(make({ 'GET /book_dates': () => ({ status: 502, json: null }) }).dates())).toBe('unavailable')
+    expect(await kind(make({ 'GET /book_dates': () => Promise.reject(new TypeError('network down')) }).dates())).toBe('unavailable')
   })
 
   it('cancels a record by id and hash', async () => {

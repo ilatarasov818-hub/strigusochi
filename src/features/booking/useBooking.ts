@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, ApiError, errorText } from '../../data/api'
+import { api, ApiError, errorText, isSlotProblem } from '../../data/api'
 import { onPop, pushState, replacePath, replaceState } from '../../platform/web/history'
 import type { Booking, Service } from '../../lib/types'
 import type { FieldErrors } from '../../lib/validate'
@@ -73,7 +73,7 @@ export function useBooking(services: Service[], initialServiceId?: string) {
       replacePath('/book', { name: 'service' } satisfies Step)
       setStep({ name: 'done', booking })
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'slot_taken') {
+      if (isSlotProblem(err)) {
         const back: Step = { name: 'time', serviceId: step.serviceId, date: step.date }
         replaceState(back)
         setStep(back)
