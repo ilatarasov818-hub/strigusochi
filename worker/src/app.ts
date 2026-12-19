@@ -11,7 +11,7 @@ import type { Booking, BookingInput, Business, DaySlots, Now } from '../../src/l
 import { parseBookingInput } from '../../src/lib/validate'
 import type { Notifier } from './notifier'
 import { Store, type D1Like } from './store'
-import { YclientsError, type Yclients } from './yclients'
+import { YclientsError, type Yclients, type YclientsRecord } from './yclients'
 
 export type Deps = {
   db: D1Like
@@ -132,29 +132,41 @@ export function createApp({
   /** With YCLIENTS only services that have a pair there can be booked online. */
   const bookable = (b: Business): Business => (yclients ? { ...b, services: b.services.filter((s) => ycId(s.id)) } : b)
 
-  /** Free times from YCLIENTS, as far ahead as the barbershop opens booking there. */
+  /**
+   * Free times from YCLIENTS, as far ahead as the barbershop opens booking there.
+   * Asked without a service, like the YCLIENTS widget: every service sees the same times.
+   * Whether the chosen service fits is checked when booking.
+   */
   async function yclientsDays(b: Business, serviceId: string, now: Now): Promise<DaySlots[]> {
-    const id = ycId(serviceId)
     const ahead = (days: number) => Array.from({ length: days }, (_, i) => addDays(now.date, i))
-    if (!yclients || !id) return ahead(b.horizonDays).map((date) => ({ date, slots: [] }))
-    const open = new Set((await yclients.dates(id)).filter((d) => d >= now.date))
+    if (!yclients || !ycId(serviceId)) return ahead(b.horizonDays).map((date) => ({ date, slots: [] }))
+    const open = new Set((await yclients.dates()).filter((d) => d >= now.date))
     const last = [...open].sort().at(-1)
     const dates = last ? ahead(daysBetween(now.date, last) + 1) : []
     // Closed days cost no request: Workers allow only 50 subrequests per call.
     return Promise.all(
-      dates.map(async (date) => ({ date, slots: open.has(date) ? (await yclients.times(id, date)).map((t) => t.start) : [] })),
+      dates.map(async (date) => ({ date, slots: open.has(date) ? (await yclients.times(date)).map((t) => t.start) : [] })),
     )
   }
 
-  /** The YCLIENTS record for a new or moved booking: the time must still be free there. */
+  /**
+   * The YCLIENTS record for a new or moved booking: the time must still be free there,
+   * and the service must fit before the next appointment (YCLIENTS checks that).
+   */
   async function yclientsRecord(serviceId: number, date: string, start: number, who: { name: string; phone: string; comment: string }) {
-    const slot = (await yclients!.times(serviceId, date, true)).find((t) => t.start === start)
+    const slot = (await yclients!.times(date, true)).find((t) => t.start === start)
     if (!slot) throw new YclientsError('taken', `YCLIENTS: ${date} ${start} is not free`)
-    await yclients!.check(serviceId, slot.datetime)
+    try {
+      await yclients!.check(serviceId, slot.datetime)
+    } catch (err) {
+      // The time is free (just checked), so a "no" here means this service is too long for the gap.
+      if (err instanceof YclientsError && err.kind === 'taken') throw new YclientsError('too_short', err.message)
+      throw err
+    }
     const comment = who.comment ? `Запись с сайта: ${who.comment}` : 'Запись с сайта'
     const rec = await yclients!.record({ serviceId, datetime: slot.datetime, phone: who.phone, name: who.name, comment })
     yclients!.forget()
-    return { rec, length: slot.length }
+    return rec
   }
 
   /** Deletes the booking's YCLIENTS record; a warning line for the master when that did not work. */
@@ -169,6 +181,7 @@ export function createApp({
     if (!(err instanceof YclientsError)) throw err
     console.error(err.message)
     if (err.kind === 'taken') return c.json({ error: 'slot_taken' }, 409)
+    if (err.kind === 'too_short') return c.json({ error: 'slot_too_short' }, 409)
     if (err.kind === 'refused') return c.json({ error: 'booking_refused' }, 422)
     return c.json({ error: 'schedule_unavailable' }, 503)
   }
@@ -232,11 +245,11 @@ export function createApp({
   })
 
   async function bookInYclients(c: Context, b: Business, svc: Business['services'][number], input: BookingInput) {
-    let made: Awaited<ReturnType<typeof yclientsRecord>>
+    let rec: YclientsRecord
     try {
-      made = await yclientsRecord(ycId(svc.id)!, input.date, input.start, { name: input.name, phone: input.phone, comment: input.comment ?? '' })
+      rec = await yclientsRecord(ycId(svc.id)!, input.date, input.start, { name: input.name, phone: input.phone, comment: input.comment ?? '' })
     } catch (err) {
-      if (err instanceof YclientsError && err.kind !== 'taken') {
+      if (err instanceof YclientsError && (err.kind === 'refused' || err.kind === 'unavailable')) {
         // The client gets the phone fallback; the master still learns who wanted which time.
         const why = err.kind === 'refused' ? 'YCLIENTS отказал' : 'YCLIENTS не ответил'
         const lost = [
@@ -255,14 +268,14 @@ export function createApp({
       price: svc.price,
       date: input.date,
       start: input.start,
-      duration: made.length || svc.duration,
+      duration: svc.duration,
       name: input.name,
       phone: input.phone,
       comment: input.comment ?? '',
       status: 'active',
       createdAt: clock().toISOString(),
       token: randomToken(),
-      yclients: made.rec,
+      yclients: rec,
     }
     // YCLIENTS just gave this time away, so anything overlapping it here is out of date.
     await store.releaseOverlaps(booking.date, booking.start, booking.start + booking.duration)
@@ -347,17 +360,16 @@ export function createApp({
     if (yclients) {
       const id = ycId(bk.serviceId)
       if (!id) return c.json({ error: 'slot_taken' }, 409)
-      let made: Awaited<ReturnType<typeof yclientsRecord>>
+      let rec: YclientsRecord
       try {
-        made = await yclientsRecord(id, date, start, bk)
+        rec = await yclientsRecord(id, date, start, bk)
       } catch (err) {
         return yclientsFailed(c, err)
       }
       // The new record is in place; now drop the old one.
       const warning = await yclientsCancel(bk, 'Старая запись')
-      const length = made.length || bk.duration
-      await store.releaseOverlaps(date, start, start + length, bk.id)
-      const booking = (await store.relocate(bk.id, date, start, length, made.rec))!
+      await store.releaseOverlaps(date, start, start + bk.duration, bk.id)
+      const booking = (await store.relocate(bk.id, date, start, bk.duration, rec))!
       await notify(c, bookingMessage('🔁 Клиент перенёс запись', booking, b.currency, [was, warning].filter(Boolean).join('\n')))
       return c.json({ booking, state: clientState(booking, b, now) })
     }

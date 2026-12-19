@@ -282,20 +282,20 @@ describe('booking API on D1', () => {
     const ok = { status: 201, json: { success: true, data: null, meta: { message: 'Created' } } }
     const busy = { status: 422, json: { success: false, data: null, meta: { message: 'Услуга недоступна в выбранное время.' } } }
 
-    function withYclients(routes: Parameters<typeof fakeYclients>[0] = {}) {
+    function withYclients(routes: Parameters<typeof fakeYclients>[0] = {}, config = YCL_CONFIG) {
       const api = fakeYclients({
-        'GET /book_dates/100?staff_id=7&service_ids%5B%5D=555': () => ({
+        'GET /book_dates/100?staff_id=7': () => ({
           json: { success: true, data: { booking_dates: ['2026-10-01', DATE, '2026-10-28', '2026-11-02'] } },
         }),
-        [`GET /book_times/100/7/${DATE}?`]: () => times(DATE, '10:00', '13:30'),
-        'GET /book_times/100/7/2026-10-28?': () => times('2026-10-28', '11:00'),
-        'GET /book_times/100/7/2026-11-02?': () => times('2026-11-02', '12:00'),
+        [`GET /book_times/100/7/${DATE}`]: () => times(DATE, '10:00', '13:30'),
+        'GET /book_times/100/7/2026-10-28': () => times('2026-10-28', '11:00'),
+        'GET /book_times/100/7/2026-11-02': () => times('2026-11-02', '12:00'),
         'POST /book_check/100': () => ok,
         'POST /book_record/100': () => created,
         'DELETE /user/records/': () => ({ json: { success: true } }),
         ...routes,
       })
-      const s = setup({ yclients: createYclients({ token: 'tok', config: YCL_CONFIG, fetch: api.fetch }) })
+      const s = setup({ yclients: createYclients({ token: 'tok', config, fetch: api.fetch }) })
       return { ...s, api, made: () => api.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.url}`) }
     }
 
@@ -310,6 +310,17 @@ describe('booking API on D1', () => {
       expect(days.map((d: { slots: number[] }) => d.slots)).toEqual([[], [600, 810], [], [660], [], [], [], [], [720]])
       expect(y.api.calls.filter((c) => c.url.includes('/book_times/'))).toHaveLength(3)
       expect((await y.app.request('/api/availability?service=short')).status).toBe(404)
+    })
+
+    it('every service sees the same free times: YCLIENTS is asked without a service, once per date', async () => {
+      const y = withYclients({}, { ...YCL_CONFIG, services: { long: 555, short: 556 } })
+      const long = await (await y.app.request('/api/availability?service=long')).json()
+      const short = await (await y.app.request('/api/availability?service=short')).json()
+      expect(short).toEqual(long)
+      expect(long.days.flatMap((d: { slots: number[] }) => d.slots)).toEqual([600, 810, 660, 720])
+      expect(y.api.calls.some((c) => c.url.includes('service_ids'))).toBe(false)
+      // The second service is served from the same cached answers.
+      expect(y.api.calls.filter((c) => c.url.includes('/book_times/'))).toHaveLength(3)
     })
 
     it('create calls book_check then book_record with the right body, saves the record and notifies', async () => {
@@ -353,15 +364,35 @@ describe('booking API on D1', () => {
       expect(y.made().slice(-3)).toEqual(['POST /book_check/100', 'POST /book_record/100', 'DELETE /user/records/9001/h'])
     })
 
-    it('rejection path: a taken time is refused with slot_taken and fresh slots, nothing is created', async () => {
+    it('a free time the service does not fit into (book_check says no) is refused with slot_too_short, nothing is created', async () => {
       const y = withYclients({ 'POST /book_check/100': () => busy })
+      await y.app.request('/api/admin/notify/link', post({}, auth))
+      const sent = y.last()
       const res = await y.app.request('/api/bookings', post(body))
       expect(res.status).toBe(409)
-      expect(await res.json()).toEqual({ error: 'slot_taken' })
+      expect(await res.json()).toEqual({ error: 'slot_too_short' })
       expect(y.made()).toEqual(['POST /book_check/100'])
+      // Not a failure the master must hear about: the client just picks another time.
+      expect(y.last()).toBe(sent)
+      expect(y.db.raw.exec('SELECT count(*) FROM bookings')[0].values[0][0]).toBe(0)
+
+      // Same for a reschedule: the booking stays where it was.
+      const y2 = withYclients({ 'POST /book_check/100': (c) => (c.body.appointments[0].datetime.includes('10-28') ? busy : ok) })
+      const { booking } = await (await y2.app.request('/api/bookings', post(body))).json()
+      const moved = await y2.app.request(`/api/my/${booking.token}/reschedule`, post({ date: '2026-10-28', start: 660 }))
+      expect(moved.status).toBe(409)
+      expect(await moved.json()).toEqual({ error: 'slot_too_short' })
+      expect(y2.made().slice(-1)).toEqual(['POST /book_check/100'])
+      expect(y2.db.raw.exec('SELECT date, start, status FROM bookings')[0].values).toEqual([[DATE, 600, 'active']])
+    })
+
+    it('rejection path: a time no longer free is refused with slot_taken, nothing is created', async () => {
+      const y = withYclients()
       // A time YCLIENTS no longer lists is refused without asking further.
-      expect((await y.app.request('/api/bookings', post({ ...body, start: 630 }))).status).toBe(409)
-      expect(y.made()).toEqual(['POST /book_check/100'])
+      const res = await y.app.request('/api/bookings', post({ ...body, start: 630 }))
+      expect(res.status).toBe(409)
+      expect(await res.json()).toEqual({ error: 'slot_taken' })
+      expect(y.made()).toEqual([])
       expect(y.db.raw.exec('SELECT count(*) FROM bookings')[0].values[0][0]).toBe(0)
 
       // Taken at the last moment (book_record says 433).

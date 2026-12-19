@@ -85,6 +85,10 @@ export function isUnavailable(err: unknown): boolean {
   return err.status === 404 && (err.path === '/api/business' || err.path === '/api/reviews')
 }
 
+/** The chosen time can't be booked (taken, or the service does not fit): the client goes back to pick another. */
+export const isSlotProblem = (err: unknown): err is ApiError =>
+  err instanceof ApiError && (err.code === 'slot_taken' || err.code === 'slot_too_short')
+
 export function errorText(err: unknown): string {
   if (!(err instanceof ApiError)) return 'Что-то пошло не так. Попробуйте ещё раз.'
   switch (err.code) {
@@ -94,6 +98,8 @@ export function errorText(err: unknown): string {
       return 'Онлайн-запись пока не работает.'
     case 'slot_taken':
       return 'Это время только что заняли. Выберите другое.'
+    case 'slot_too_short':
+      return 'На это время выбранная услуга не помещается: до следующей записи мало времени. Выберите другое время.'
     case 'schedule_unavailable':
       return `Расписание сейчас не открывается. Позвоните мастеру: ${site.contacts.phone}`
     case 'booking_refused':

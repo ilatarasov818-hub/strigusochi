@@ -11,17 +11,18 @@ export type YclientsConfig = {
   services: Record<string, number>
 }
 
-/** A free start time: minutes of the day, length in minutes, and the exact datetime YCLIENTS wants back. */
-export type YclientsSlot = { start: number; length: number; datetime: string }
+/** A free start time: minutes of the day and the exact datetime YCLIENTS wants back. */
+export type YclientsSlot = { start: number; datetime: string }
 
 export type YclientsRecord = { id: number; hash: string }
 
 /**
  * - `taken`: the time is no longer free.
+ * - `too_short`: the time is free, but the chosen service does not fit before the next appointment.
  * - `refused`: YCLIENTS said no for another reason (phone format, blacklist...).
  * - `unavailable`: no answer, a server error or a bad token: the schedule can't be read right now.
  */
-export type YclientsFailure = 'taken' | 'refused' | 'unavailable'
+export type YclientsFailure = 'taken' | 'too_short' | 'refused' | 'unavailable'
 
 export class YclientsError extends Error {
   constructor(
@@ -34,10 +35,13 @@ export class YclientsError extends Error {
 
 export type Yclients = {
   config: YclientsConfig
-  /** Dates (YYYY-MM-DD) with free time for the service. */
-  dates(serviceId: number): Promise<string[]>
-  /** Free start times on `date`; `fresh` skips the cache. */
-  times(serviceId: number, date: string, fresh?: boolean): Promise<YclientsSlot[]>
+  /**
+   * Dates (YYYY-MM-DD) with free time. Asked without a service, like the YCLIENTS widget before a service is picked:
+   * the same list for every service.
+   */
+  dates(): Promise<string[]>
+  /** Free start times on `date`, for any service (no service filter); `fresh` skips the cache. */
+  times(date: string, fresh?: boolean): Promise<YclientsSlot[]>
   /** Validates an appointment without creating it. Throws YclientsError. */
   check(serviceId: number, datetime: string): Promise<void>
   /** Creates the record in the barbershop's schedule. Throws YclientsError. */
@@ -113,25 +117,21 @@ export function createYclients({
   }
 
   const appointment = (serviceId: number, datetime: string) => ({ id: 1, services: [serviceId], staff_id: staffId, datetime })
-  const svc = (serviceId: number) => `service_ids%5B%5D=${serviceId}`
 
   return {
     config,
 
-    async dates(serviceId) {
-      const data = await read<{ booking_dates?: string[] }>(`/book_dates/${companyId}?staff_id=${staffId}&${svc(serviceId)}`)
+    async dates() {
+      const data = await read<{ booking_dates?: string[] }>(`/book_dates/${companyId}?staff_id=${staffId}`)
       return data?.booking_dates ?? []
     },
 
-    async times(serviceId, date, fresh = false) {
-      const data = await read<{ time: string; seance_length: number; datetime: string }[]>(
-        `/book_times/${companyId}/${staffId}/${date}?${svc(serviceId)}`,
-        fresh,
-      )
+    async times(date, fresh = false) {
+      const data = await read<{ time: string; datetime: string }[]>(`/book_times/${companyId}/${staffId}/${date}`, fresh)
       return (data ?? []).flatMap((t) => {
         const m = /^(\d{1,2}):(\d{2})$/.exec(t.time)
         if (!m || !String(t.datetime).startsWith(date)) return []
-        return [{ start: Number(m[1]) * 60 + Number(m[2]), length: Math.round(t.seance_length / 60), datetime: t.datetime }]
+        return [{ start: Number(m[1]) * 60 + Number(m[2]), datetime: t.datetime }]
       })
     },
 
